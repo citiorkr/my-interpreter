@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#EAF4FF">
-<title>실시간 통역 - 내 목소리 배포판</title>
+<title>내 목소리 통역기</title>
 <style>
   /* 밝은 화면 (기본) */
   :root {
@@ -140,7 +140,7 @@
 <body>
   <header>
     <div>
-      <h1>실시간 통역</h1>
+      <h1>내 목소리 통역기</h1>
       <small>말하면 바로, 내 목소리를 닮은 통역으로</small>
     </div>
   </header>
@@ -156,7 +156,7 @@
   <section id="setup">
     <div class="tabs" role="tablist">
       <button data-mode="conversation" class="active">대화</button>
-      <button data-mode="listen">청취</button>
+      <button data-mode="learn">학습</button>
       <button data-mode="lecture" hidden>강의</button>
       <button data-mode="keys" id="keyTab">키 등록</button>
     </div>
@@ -185,13 +185,41 @@
       </label>
     </div>
 
-    <div class="card" data-panel="listen" hidden>
-      <h2>청취 모드</h2>
-      <p>상대(화자)의 말을 내 언어로 통역해 들려줍니다. 이어폰을 쓰면 가장 잘 들립니다.</p>
-      <label for="listenSpeaker">화자 언어 (자동 감지되므로 참고용)</label>
-      <select id="listenSpeaker"></select>
-      <label for="listenMine">내 언어 (통역해서 들을 언어)</label>
-      <select id="listenMine"></select>
+    <div class="card" data-panel="learn" hidden>
+      <h2>학습 모드</h2>
+      <p id="learnHelp"></p>
+      <label for="learnKind">학습 방법</label>
+      <select id="learnKind">
+        <option value="ask">물어보며 배우기</option>
+        <option value="talk">AI와 대화 연습</option>
+      </select>
+      <div class="row" style="grid-template-columns: 1fr 1fr">
+        <div><label for="learnLang">배울 언어</label><select id="learnLang"></select></div>
+        <div><label for="learnMine">설명 들을 언어</label><select id="learnMine"></select></div>
+      </div>
+      <div class="row" style="grid-template-columns: 1fr 1fr">
+        <div><label for="learnLevel">수준</label>
+          <select id="learnLevel"><option value="beginner">초급</option><option value="intermediate">중급</option><option value="advanced">고급</option></select></div>
+        <div><label for="learnVoice">AI 음성</label>
+          <select id="learnVoice"><option value="Kore">여자 음성</option><option value="Charon">남자 음성</option></select></div>
+      </div>
+      <div id="topicBox"><label for="learnTopic">대화 주제</label>
+        <select id="learnTopic"><option value="anything the learner likes">자유 대화</option><option value="greetings and introducing yourself">인사와 자기소개</option><option value="travel, airports and hotels">여행</option><option value="ordering at restaurants and shopping">식당과 쇼핑</option><option value="work and meetings">직장과 회의</option><option value="church life and mission trips">교회와 선교</option></select></div>
+      <label class="check">
+        <span>이어폰 사용. 켜면 AI가 말하는 중에도 끼어들어 물어볼 수 있습니다. 스피커로 들을 때는 꺼 두세요.</span>
+        <input type="checkbox" id="learnEar" aria-label="이어폰 사용">
+      </label>
+    </div>
+
+    <div class="card" data-panel="learn" hidden>
+      <h2>비용과 주의할 점</h2>
+      <div class="cost">
+        <b>내 구글 키로 사용량과 비용이 계산됩니다.</b><br>
+        <b>무료 등급</b>: 1분에 65,000토큰까지. 넘으면 잠시 멈춥니다. 대화 내용이 구글의 제품 개선에 쓰일 수 있습니다.<br>
+        <b>유료 등급</b>: 듣기 1분 약 0.005달러, AI 말하기 1분 약 0.018달러. 유료도 1분 사용량과 월 결제 한도가 있습니다.<br>
+        말이 없어도 연결된 동안은 듣기로 계산됩니다. 쉴 때는 <b>끝내기</b>를 누르세요.
+      </div>
+      <p class="hint">AI의 설명과 교정은 틀릴 수 있습니다. 주민번호나 비밀번호 같은 개인정보는 말하지 마세요. 연결은 약 10분마다 자동으로 다시 이어집니다. 한도와 요금은 2026년 12월 기준이며 바뀔 수 있습니다.</p>
     </div>
 
     <div class="card" data-panel="lecture" hidden>
@@ -225,7 +253,7 @@
 
     <div class="card" id="passBox" data-panel="keys" hidden>
       <h2>1. 구글 키 (꼭 필요)</h2>
-      <p>말을 알아듣고 통역하는 일을 합니다. 일레븐랩스를 쓰더라도 구글 키는 있어야 합니다. 사용량과 비용은 키의 주인에게 계산됩니다.</p>
+      <p>말을 알아듣고 통역하는 일을 합니다. 일레븐랩스를 쓰더라도 구글 키는 있어야 합니다. 사용량과 비용은 키의 주인에게 계산됩니다. 무료 등급은 1분 사용량 한도가 있고, 유료 등급은 통역 연결 하나에 1분 약 0.037달러입니다(대화 모드는 연결 두 개, 2026년 12월 기준).</p>
       <label for="userKey">Gemini API 키</label>
       <input id="userKey" class="plain" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="구글 AI 스튜디오에서 만든 키">
       <p class="hint"><a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">구글 키 만들기</a></p>
@@ -341,10 +369,10 @@ function fillSelect(sel, value) {
 }
 fillSelect($('convMine'), store.get('convMine', 'ko'));
 fillSelect($('convOther'), store.get('convOther', 'en'));
-fillSelect($('listenSpeaker'), store.get('listenSpeaker', 'en'));
-fillSelect($('listenMine'), store.get('listenMine', 'ko'));
 fillSelect($('lecLang'), store.get('lecLang', 'ko'));
 fillSelect($('lecMine'), store.get('lecMine', 'en'));
+fillSelect($('learnLang'), store.get('learnLang', 'en'));
+fillSelect($('learnMine'), store.get('learnMine', 'ko'));
 
 $('swap').onclick = () => {
   const a = $('convMine').value; $('convMine').value = $('convOther').value; $('convOther').value = a;
@@ -385,9 +413,10 @@ const googleVoice = s => ({ mirror: '', eleven: 'Charon' })[voiceFor(s)] ?? voic
 let mode = 'conversation';
 let role = 'speaker';      // 강의 모드: speaker(화자) / listener(청취자)
 function updateStartLabel() {
-  $('startBtn').textContent = mode !== 'lecture' ? '통역 시작'
+  $('startBtn').textContent = mode === 'learn' ? '학습 시작' : mode !== 'lecture' ? '통역 시작'
     : role === 'speaker' ? '방 만들고 강의 시작' : '강의 듣기';
-  $('startBtn').hidden = $('voiceBox').hidden = mode === 'keys';
+  $('startBtn').hidden = mode === 'keys';
+  $('voiceBox').hidden = mode === 'keys' || mode === 'learn';
 }
 function selectMode(m) {
   mode = m;
@@ -480,6 +509,58 @@ $('keyDone').onclick = () => {
   showToast(elevenReady() ? "등록했습니다. '통역 음성'에서 일레븐랩스를 고를 수 있습니다" : '구글 키를 등록했습니다', 3500);
 };
 setTimeout(showKeyState);
+
+// ===== 학습 모드 =====
+const LEARN_MODEL = 'gemini-4-live';
+function showLearn() {
+  const ask = $('learnKind').value === 'ask';
+  $('topicBox').hidden = ask;
+  $('learnHelp').textContent = ask
+    ? "예를 들어 \"'나는 당신을 사랑합니다'가 뭐야?\"라고 물으면 표현을 들려주고, 비슷한 말과 쓰임을 짧게 설명합니다."
+    : 'AI와 배울 언어로 대화합니다. 모르는 말이 나오면 언제든 "방금 그 말이 무슨 뜻이야?"라고 물어보세요.';
+}
+for (const id of ['learnKind', 'learnLevel', 'learnVoice', 'learnTopic']) {
+  const v = store.get(id, ''); if (v) $(id).value = v;
+  $(id).addEventListener('change', () => { store.set(id, $(id).value); showLearn(); });
+}
+showLearn();
+function learnPrompt() {
+  const en = c => new Intl.DisplayNames(['en'], { type: 'language' }).of(c);
+  const L = en($('learnLang').value), M = en($('learnMine').value);
+  const base = `You are a warm, patient ${L} teacher talking by voice with a ${M} speaker whose ${L} level is ${$('learnLevel').value}. They may speak ${M} or ${L}. Give every explanation in ${M}; say only the ${L} examples in ${L}. Speak plainly, with no lists, symbols or markdown. Match vocabulary and speed to their level. If you are unsure of something, say so. If you did not hear clearly, ask them to repeat. `;
+  return base + ($('learnKind').value === 'ask'
+    ? `When they ask how to say something, or what something means: say the ${L} expression slowly and clearly twice, explain its meaning and nuance in one or two short sentences, give two similar expressions and when to use each, give one short example sentence, then invite them to say it aloud. When they repeat it, encourage them and correct at most one thing. Keep each answer under about 40 seconds.`
+    : `Hold a natural conversation in ${L} about ${$('learnTopic').value}. Each turn, say one or two short sentences and ask one question. If they ask about any word or sentence, including something said earlier in this conversation, pause the conversation, explain it briefly in ${M} with one example, then return to the conversation in ${L}. If they make an important mistake, give the better sentence once and move on.`);
+}
+const learnConfig = s => ({
+  responseModalities: [Modality.AUDIO], inputAudioTranscription: {}, outputAudioTranscription: {},
+  systemInstruction: learnPrompt(),
+  speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: $('learnVoice').value } } },
+  contextWindowCompression: { slidingWindow: {} },
+  sessionResumption: s.handle ? { handle: s.handle } : {}
+});
+function learnText(s, side, text) {
+  if (!text) return;
+  const t = s.turn = s.turn || {};
+  let b = t[side];
+  if (!b) {
+    b = t[side] = newBubble();
+    b.el.classList.add(side); b.tag.textContent = side === 'me' ? '나' : 'AI 선생님';
+    if (side === 'me' && t.them) t.them.el.before(b.el);   // 내 말 자막이 늦게 와도 순서를 맞춤
+  }
+  b.transText += text; b.trans.textContent = b.transText.trim(); scrollLog();
+}
+function handleLearn(s, m) {
+  const up = m.sessionResumptionUpdate;
+  if (up && up.resumable && up.newHandle) s.handle = up.newHandle;   // 약 10분 뒤 연결이 바뀌어도 대화를 이어 감
+  const sc = m.serverContent;
+  if (!sc) return;
+  if (sc.interrupted) { stopPlaying(); s.turn = null; }
+  if (sc.inputTranscription) learnText(s, 'me', sc.inputTranscription.text);
+  if (sc.outputTranscription) learnText(s, 'them', sc.outputTranscription.text);
+  for (const p of (sc.modelTurn && sc.modelTurn.parts) || []) if (p.inlineData && p.inlineData.data) playPcm(p.inlineData.data, true);
+  if (sc.turnComplete) s.turn = null;
+}
 
 // ===== 일레븐랩스: 통역된 글을 내 복제 음성으로 읽기 =====
 let elevenOff = false, elQueue = [], elBusy = false, elAbort = null;
@@ -651,6 +732,8 @@ function partLevel(p) {
 }
 function isLoud(p) { return partLevel(p) > LOUD; }
 
+const playing = new Set();
+function stopPlaying() { for (const p of playing) try { p.stop(); } catch {} playing.clear(); nextPlayTime = 0; gateUntil = 0; }
 function playPcm(b64, loud) { playBytes(b64ToBytes(b64), loud); }
 function playBytes(bytes, loud) {
   if (!audioCtx) return;
@@ -686,10 +769,11 @@ function playBytes(bytes, loud) {
     t = now + prebuffer;
   }
   src.start(t); nextPlayTime = t + buf.duration;
+  playing.add(src); src.onended = () => playing.delete(src);
   if (!loud) return;
   lastChunkAt = wall;
   // 되울림 방지: 목소리가 있는 조각만, 남은 재생 시간 + 0.4초 동안 막고, 최대 8초를 넘지 않게
-  const leftMs = Math.min(8000, (nextPlayTime - now) * 1000 + 400);
+  const leftMs = Math.min(mode === 'learn' ? 90000 : 8000, (nextPlayTime - now) * 1000 + 400);
   gateUntil = Math.max(gateUntil, performance.now() + leftMs);
   if (++audioChunks === 1) diag('통역 음성 수신 시작');
 }
@@ -781,8 +865,8 @@ async function connectSession(s) {
   const token = await getToken();
   const ai = new GoogleGenAI({ apiKey: token, httpOptions: { apiVersion: 'v1beta' } });
   s.session = await ai.live.connect({
-    model: MODEL,
-    config: {
+    model: s.learn ? LEARN_MODEL : MODEL,
+    config: s.learn ? learnConfig(s) : {
       responseModalities: [Modality.AUDIO],
       inputAudioTranscription: {},
       outputAudioTranscription: {},
@@ -882,10 +966,9 @@ async function reconnect(s) {
 }
 
 function readyText() {
+  if (mode === 'learn') return `${langName($('learnLang').value)} 학습 중 · ${$('learnKind').value === 'ask' ? '궁금한 말을 물어보세요' : '편하게 말을 걸어 보세요'}`;
   if (mode === 'lecture') return `강의 중 · ${langName(lec ? lec.lang : '')}로 말씀하세요`;
-  return mode === 'conversation'
-    ? `듣는 중 · ${langName($('convMine').value)} ⇄ ${langName($('convOther').value)}`
-    : `듣는 중 · ${langName($('listenMine').value)}(으)로 통역`;
+  return `듣는 중 · ${langName($('convMine').value)} ⇄ ${langName($('convOther').value)}`;
 }
 
 
@@ -903,7 +986,7 @@ function hideCountdown() { cdStop = true; clearTimeout(cdTimer); $('countdown').
 async function runCountdown(isReady) {
   cdStop = false;
   $('countdown').hidden = false;
-  setCd('3', '', '통역을 준비하고 있어요.<br>숫자가 끝나면 말씀해 주세요.');
+  setCd('3', '', `${mode === 'learn' ? '학습' : '통역'}을 준비하고 있어요.<br>숫자가 끝나면 말씀해 주세요.`);
   const wait = ms => new Promise(r => { cdTimer = setTimeout(r, ms); });
   for (const n of ['2', '1']) { await wait(1000); if (cdStop) return; setCd(n); }
   await wait(1000); if (cdStop) return;
@@ -913,7 +996,7 @@ async function runCountdown(isReady) {
     await wait(150); if (cdStop) return;
     if (Date.now() - t0 > 15000) { hideCountdown(); return; }   // 너무 오래 걸리면 그냥 닫음 (오류는 따로 안내)
   }
-  setCd('말씀하세요', 'go', '지금부터 통역합니다.');
+  setCd('말씀하세요', 'go', mode === 'learn' ? '지금부터 듣고 있어요.' : '지금부터 통역합니다.');
   await wait(900); if (cdStop) return;
   hideCountdown();
 }
@@ -952,6 +1035,10 @@ $('startBtn').onclick = async () => {
     showError('이 브라우저에서는 마이크를 쓸 수 없습니다. 크롬이나 사파리 최신 버전으로 https 주소에서 열어 주세요.');
     return;
   }
+  if (mode === 'learn' && $('learnMine').value === $('learnLang').value) {
+    showError('배울 언어와 설명 들을 언어가 같습니다. 서로 다른 언어를 골라 주세요.');
+    return;
+  }
   if (mode === 'conversation' && $('convMine').value === $('convOther').value) {
     showError('내 언어와 상대 언어가 같습니다. 서로 다른 언어를 골라 주세요.');
     return;
@@ -978,10 +1065,12 @@ $('startBtn').onclick = async () => {
         { label: `→${langName(mine)}`, target: mine, side: 'them', tag: `상대 말 → ${langName(mine)}` }
       ];
       if ($('oneWay').checked) sessions.pop();
-    } else {
-      const mine = $('listenMine').value;
-      gateOn = false;
-      sessions = [{ label: `→${langName(mine)}`, target: mine, side: 'them', tag: `화자 → ${langName(mine)}` }];
+    } else if (mode === 'learn') {
+      gateOn = !$('learnEar').checked;
+      const s = { label: '학습', target: $('learnLang').value, side: 'them', learn: true };
+      s.onMessage = m => handleLearn(s, m);
+      sessions = [s];
+      if ($('empty')) $('empty').textContent = $('learnHelp').textContent;
     }
     for (const s of sessions) Object.assign(s, { session: null, retry: 0, msgCount: 0, inLang: null, droppedNoted: false });
 

@@ -213,6 +213,15 @@
       </div>
     </div>
 
+    <div class="card" id="voiceBox">
+      <h2>통역 음성</h2>
+      <label for="voiceMe">내 말을 통역하는 음성</label>
+      <select id="voiceMe"></select>
+      <label for="voiceThem">상대 말을 통역하는 음성</label>
+      <select id="voiceThem"></select>
+      <p class="hint">'닮은 목소리'는 말하는 중에 음색이나 남녀 음성이 바뀔 수 있습니다. 이어폰을 쓰고 되울림 방지를 끄면 조금 더 안정됩니다. 바뀌지 않게 하려면 고정 음성을 고르세요.</p>
+    </div>
+
     <div class="card" id="passBox">
       <h2>내 구글 키</h2>
       <p>사용량과 비용은 이 키의 주인에게 계산됩니다. 다른 사람의 키를 쓰거나 내 키를 남에게 보내지 마세요.</p>
@@ -315,6 +324,16 @@ $('swap').onclick = () => {
   const a = $('convMine').value; $('convMine').value = $('convOther').value; $('convOther').value = a;
   store.set('convMine', $('convMine').value); store.set('convOther', $('convOther').value);
 };
+
+// ===== 통역 음성: 빈 값이면 말하는 사람을 닮은 목소리, 아니면 고정 음성 =====
+const VOICES = [['', '닮은 목소리 (바뀔 수 있음)'], ['Charon', '남자 음성 고정 1'], ['Orus', '남자 음성 고정 2'], ['Kore', '여자 음성 고정 1'], ['Aoede', '여자 음성 고정 2']];
+for (const id of ['voiceMe', 'voiceThem']) {
+  const sel = $(id);
+  sel.innerHTML = VOICES.map(([v, n]) => `<option value="${v}">${n}</option>`).join('');
+  sel.value = store.get(id, '');
+  sel.addEventListener('change', () => store.set(id, sel.value));
+}
+const voiceFor = s => $(s.side === 'me' ? 'voiceMe' : 'voiceThem').value;
 
 let mode = 'conversation';
 let role = 'speaker';      // 강의 모드: speaker(화자) / listener(청취자)
@@ -429,7 +448,8 @@ registerProcessor('pcm16-downsampler', Pcm16Downsampler);
 
 async function startMic() {
   stream = await navigator.mediaDevices.getUserMedia({
-    audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 }
+    // 닮은 목소리를 쓸 때는 음색이 깎이지 않도록 소음 제거와 자동 음량 조절을 끔
+    audio: { echoCancellation: gateOn, noiseSuppression: !sessions.some(s => !voiceFor(s)), autoGainControl: !sessions.some(s => !voiceFor(s)), channelCount: 1 }
   });
   const url = URL.createObjectURL(new Blob([WORKLET_CODE], { type: 'application/javascript' }));
   await audioCtx.audioWorklet.addModule(url);
@@ -636,7 +656,8 @@ async function connectSession(s) {
       responseModalities: [Modality.AUDIO],
       inputAudioTranscription: {},
       outputAudioTranscription: {},
-      translationConfig: { targetLanguageCode: s.target, echoTargetLanguage: false }
+      translationConfig: { targetLanguageCode: s.target, echoTargetLanguage: false },
+      ...(voiceFor(s) ? { speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voiceFor(s) } } } } : {})
     },
     callbacks: {
       onopen: () => diag(`${s.label}: 연결됨`),

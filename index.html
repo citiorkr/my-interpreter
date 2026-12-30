@@ -1,0 +1,1245 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#F2F2F7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<title>실시간 통역 - 내 목소리 배포판</title>
+<style>
+  /* 밝은 화면 (기본) */
+  :root {
+    color-scheme: light dark;
+    --bg: #F2F2F7; --panel: #FFFFFF; --fill: #E3E3E8; --line: #D1D1D6; --sep: #E5E5EA;
+    --text: #1C1C1E; --muted: #6E6E73; --muted2: #3A3A3C;
+    --accent: #0A64D6; --accent-text: #FFFFFF; --other: #FFFFFF;
+    --danger: #D70015; --danger-text: #C30012; --ok: #34C759; --ok-text: #1E7D34;
+    --bar: rgba(255,255,255,0.88); --shadow: 0 8px 24px rgba(0,0,0,0.06);
+  }
+  /* 어두운 화면: 폰이 다크 모드면 자동으로 바뀜 */
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #000000; --panel: #1C1C1E; --fill: #2C2C2E; --line: #38383A; --sep: #38383A;
+      --text: #FFFFFF; --muted: #A1A1A6; --muted2: #D1D1D6;
+      --accent: #2F8CFF; --accent-text: #FFFFFF; --other: #2C2C2E;
+      --danger: #FF453A; --danger-text: #FF6961; --ok: #30D158; --ok-text: #30D158;
+      --bar: rgba(28,28,30,0.88); --shadow: none;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font-family: -apple-system, "SF Pro Text", "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased; }
+  body { min-height: 100vh; padding: env(safe-area-inset-top) 16px calc(16px + env(safe-area-inset-bottom)); }
+  button, input, select { font-family: inherit; }
+  header { padding: 22px 4px 14px; }
+  header h1 { font-size: 34px; font-weight: 700; letter-spacing: -0.5px; margin: 0; }
+  header small { display: block; color: var(--muted); font-size: 14px; margin-top: 2px; }
+
+  /* 모드 탭: 회색 틀 안에서 선택된 칸만 흰색 */
+  .tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; background: var(--fill);
+    padding: 2px; border-radius: 10px; margin-bottom: 16px; }
+  .tabs button { border: 0; border-radius: 8px; padding: 9px 4px; font-size: 15px; font-weight: 500;
+    background: transparent; color: var(--muted2); }
+  .tabs button.active { background: var(--panel); color: var(--text); font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,0.12); }
+
+  .card { background: var(--panel); border-radius: 14px; padding: 16px; margin-bottom: 16px; }
+  .card h2 { font-size: 17px; font-weight: 600; margin: 0 0 4px; }
+  .card p { color: var(--muted); font-size: 14px; margin: 0 0 14px; line-height: 1.5; }
+  label { display: block; font-size: 13px; color: var(--muted); margin: 12px 0 6px; }
+  select { width: 100%; font-size: 17px; font-weight: 600; padding: 12px 14px; border-radius: 12px; border: 0;
+    background: var(--fill); color: var(--text); appearance: none; -webkit-appearance: none; }
+  .row { display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; align-items: end; }
+  .swap { border: 0; background: var(--fill); color: var(--accent); border-radius: 50%;
+    height: 46px; width: 46px; font-size: 20px; font-weight: 700; }
+
+  /* 켬/끔 스위치 (아이폰 설정 화면 모양) */
+  .check { display: flex; gap: 12px; align-items: center; margin-top: 16px; padding-top: 14px;
+    border-top: 1px solid var(--sep); font-size: 14px; color: var(--muted); line-height: 1.45; }
+  .check input { appearance: none; -webkit-appearance: none; flex: none; width: 51px; height: 31px; margin: 0;
+    border-radius: 16px; background: var(--fill); position: relative; transition: background .2s; cursor: pointer; }
+  .check input::after { content: ""; position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%;
+    background: #FFFFFF; box-shadow: 0 2px 4px rgba(0,0,0,0.2); transition: transform .2s; }
+  .check input:checked { background: var(--ok); }
+  .check input:checked::after { transform: translateX(20px); }
+  .check input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  .big { width: 100%; border: 0; border-radius: 14px; padding: 16px; font-size: 17px; font-weight: 600; }
+  .start { background: var(--accent); color: var(--accent-text); }
+  .big:disabled { opacity: .5; }
+  .credit { text-align: center; color: var(--muted); font-size: 12px; padding: 18px 0 6px; }
+  .credit a { color: var(--muted); }
+  [hidden] { display: none !important; }
+
+  /* 통역 중 화면 */
+  .status { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: var(--muted); margin-bottom: 10px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex: none; }
+  .dot.on { background: var(--ok); }
+  .dot.wait { background: #FF9F0A; }
+  #live .card { background: transparent; padding: 0; }
+  #log { display: flex; flex-direction: column; gap: 12px; flex: 1; min-height: 240px; max-height: calc(100vh - 300px); overflow-y: auto;
+    padding: 4px 2px 12px; }
+  .empty { color: var(--muted); text-align: center; margin-top: 18vh; font-size: 15px; line-height: 1.6; }
+  .bubble { max-width: 82%; border-radius: 20px; padding: 10px 14px; background: var(--other); color: var(--text); }
+  .bubble.me { align-self: flex-end; background: var(--accent); color: var(--accent-text); border-bottom-right-radius: 6px; }
+  .bubble.them { align-self: flex-start; border-bottom-left-radius: 6px; }
+  .bubble .tag { font-size: 11px; color: var(--muted); margin-bottom: 3px; }
+  .bubble.me .tag, .bubble.me .orig { color: rgba(255,255,255,0.85); }
+  .bubble .orig { font-size: 13px; color: var(--muted); line-height: 1.45; }
+  .bubble .trans { font-size: 17px; font-weight: 500; line-height: 1.45; margin-top: 2px; }
+  /* 강의 듣기: 지난 문장은 흐리게, 지금 문장은 큰 카드 */
+  #log.listener .bubble { max-width: 100%; align-self: stretch; background: transparent; padding: 4px 2px; border-radius: 0; }
+  #log.listener .bubble .trans { color: var(--muted); font-size: 17px; }
+  #log.listener .bubble:last-child { background: var(--panel); border-radius: 22px; padding: 18px 20px; box-shadow: var(--shadow); }
+  #log.listener .bubble:last-child .trans { color: var(--text); font-size: 24px; font-weight: 600; line-height: 1.35; }
+  #log.listener .bubble:last-child .tag { color: var(--accent); font-weight: 600; }
+
+  /* 아래쪽 반투명 막대 + 가운데 빨간 원형 버튼 */
+  .bottombar { position: sticky; bottom: 0; margin: 8px -16px 0; padding: 12px 24px calc(14px + env(safe-area-inset-bottom));
+    background: var(--bar); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); border-top: 1px solid var(--line);
+    display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; }
+  .meter { height: 6px; width: 80px; background: var(--fill); border-radius: 3px; overflow: hidden; }
+  .bottombar .meter[hidden] { display: block !important; visibility: hidden; }   /* 숨겨도 자리는 지켜서 버튼이 가운데에 있게 */
+  #live:not([hidden]) { display: flex; flex-direction: column; min-height: calc(100vh - 140px); }
+  #live .card { flex: 1; display: flex; flex-direction: column; }
+  .meter div { height: 100%; width: 0; background: var(--accent); transition: width .1s; }
+  .stopround { width: 66px; height: 66px; border-radius: 50%; border: 4px solid var(--panel); box-shadow: 0 0 0 2px var(--line);
+    background: var(--danger); display: flex; align-items: center; justify-content: center; padding: 0; cursor: pointer; }
+  .stopround .sq { width: 22px; height: 22px; border-radius: 5px; background: #FFFFFF; }
+  .stoplabel { justify-self: end; font-size: 13px; font-weight: 600; color: var(--danger-text); }
+
+  .msg { border-radius: 12px; padding: 12px 14px; font-size: 14px; line-height: 1.5; margin-bottom: 12px; }
+  .msg.err { background: rgba(215,0,21,.08); color: var(--danger-text); border: 1px solid rgba(215,0,21,.25); }
+  input[type=text], input:not([type]), input[type=password] { width: 100%; font-size: 24px; letter-spacing: 6px; text-align: center;
+    padding: 12px; border-radius: 12px; border: 0; background: var(--fill); color: var(--text); }
+  .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; margin: 6px 0 4px; background: var(--fill); padding: 2px; border-radius: 10px; }
+  .seg button { border: 0; background: transparent; color: var(--muted2); border-radius: 8px; padding: 9px 4px; font-size: 14px; font-weight: 500; }
+  .seg button.active { background: var(--panel); color: var(--text); font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,0.12); }
+  .hint { color: var(--muted); font-size: 13px; line-height: 1.5; margin: 10px 0 0; }
+  .roombox { text-align: center; background: var(--panel); border-radius: 22px; padding: 18px 16px; margin-bottom: 14px; box-shadow: var(--shadow); }
+  .roombox .label { color: var(--muted); font-size: 13px; }
+  .roombox .code { font-size: 48px; font-weight: 700; letter-spacing: 10px; color: var(--text); margin: 2px 0 8px; }
+  .roombox .who { font-size: 14px; color: var(--muted2); margin-top: 10px; }
+  .small-btn { border: 0; background: var(--fill); color: var(--accent); border-radius: 18px; padding: 9px 16px; font-size: 14px; font-weight: 600; }
+  #ttsBox { background: var(--panel); border-radius: 14px; padding: 10px 14px; margin: 0 0 12px; border-top: 0; color: var(--text); font-size: 15px; justify-content: space-between; }
+  #ttsBox span { order: -1; }
+  /* 3, 2, 1 카운트다운 */
+  .countdown { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+    background: var(--bar); -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px); text-align: center; padding: 24px; }
+  .countdown .num { font-size: 120px; font-weight: 700; line-height: 1; color: var(--accent); letter-spacing: -2px; }
+  .countdown .num.go { font-size: 44px; color: var(--ok-text); letter-spacing: 0; }
+  .countdown .num.wait { font-size: 28px; color: var(--muted2); letter-spacing: 0; }
+  .countdown .sub { font-size: 16px; color: var(--muted); line-height: 1.5; }
+  .countdown .pop { animation: pop .35s ease-out; }
+  @keyframes pop { from { transform: scale(.7); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { .countdown .pop { animation: none; } }
+  /* 짧은 알림 (강의하기: 새 언어 준비 중) */
+  .toast { position: fixed; left: 50%; top: calc(16px + env(safe-area-inset-top)); transform: translateX(-50%); z-index: 40;
+    background: var(--panel); color: var(--text); border-radius: 20px; padding: 10px 18px; font-size: 14px; font-weight: 600;
+    box-shadow: 0 6px 20px rgba(0,0,0,0.15); max-width: calc(100% - 32px); }
+  details { margin-top: 10px; }
+  summary { color: var(--muted); font-size: 13px; padding: 8px 0; }
+  #diag { white-space: pre-wrap; word-break: break-all; font-size: 11px; color: var(--muted);
+    background: var(--panel); border-radius: 10px; padding: 10px; max-height: 220px; overflow-y: auto; margin: 0; }
+</style>
+</head>
+<body>
+  <header>
+    <h1>실시간 통역</h1>
+    <small>말하면 바로, 내 목소리를 닮은 통역으로</small>
+  </header>
+
+  <div id="error" class="msg err" hidden></div>
+  <div class="countdown" id="countdown" hidden role="status" aria-live="assertive">
+    <div class="num pop" id="cdNum">3</div>
+    <div class="sub" id="cdSub">통역을 준비하고 있어요.<br>숫자가 끝나면 말씀해 주세요.</div>
+  </div>
+  <div class="toast" id="toast" hidden role="status" aria-live="polite"></div>
+
+  <!-- 설정 화면 -->
+  <section id="setup">
+    <div class="tabs" role="tablist">
+      <button data-mode="conversation" class="active">대화</button>
+      <button data-mode="listen">청취</button>
+      <button data-mode="lecture" hidden>강의</button>
+    </div>
+
+    <div class="card" data-panel="conversation">
+      <h2>대화 모드</h2>
+      <p>두 사람이 번갈아 말하면, 누가 말하든 상대 언어로 통역해 들려줍니다.</p>
+      <div class="row">
+        <div>
+          <label for="convMine">내 언어</label>
+          <select id="convMine"></select>
+        </div>
+        <button class="swap" id="swap" title="언어 바꾸기" aria-label="언어 바꾸기">⇄</button>
+        <div>
+          <label for="convOther">상대 언어</label>
+          <select id="convOther"></select>
+        </div>
+      </div>
+      <label class="check">
+        <span>스피커로 들을 때 켜 두세요. 통역 음성이 나오는 동안 마이크를 잠시 멈춰 되울림을 막습니다. 이어폰을 쓰면 꺼도 됩니다.</span>
+        <input type="checkbox" id="gate" checked aria-label="되울림 방지">
+      </label>
+    </div>
+
+    <div class="card" data-panel="listen" hidden>
+      <h2>청취 모드</h2>
+      <p>상대(화자)의 말을 내 언어로 통역해 들려줍니다. 이어폰을 쓰면 가장 잘 들립니다.</p>
+      <label for="listenSpeaker">화자 언어 (자동 감지되므로 참고용)</label>
+      <select id="listenSpeaker"></select>
+      <label for="listenMine">내 언어 (통역해서 들을 언어)</label>
+      <select id="listenMine"></select>
+    </div>
+
+    <div class="card" data-panel="lecture" hidden>
+      <h2>강의 모드</h2>
+      <p>강사 한 명이 말하면, 청취자들이 각자 폰에서 자기 언어 자막과 음성으로 듣습니다.</p>
+      <div class="seg">
+        <button data-role="speaker" class="active">강의하기 (화자)</button>
+        <button data-role="listener">강의 듣기 (청취자)</button>
+      </div>
+      <div data-role-panel="speaker">
+        <label for="lecLang">강의할 언어</label>
+        <select id="lecLang"></select>
+        <p class="hint">방을 만들면 4자리 방 코드가 나옵니다. 청취자에게 코드나 링크를 알려 주세요. 청취자가 고른 언어로만 통역합니다.</p>
+      </div>
+      <div data-role-panel="listener" hidden>
+        <label for="lecRoom">방 코드 (4자리 숫자)</label>
+        <input id="lecRoom" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="0000">
+        <label for="lecMine">내 언어 (자막·음성으로 받을 언어)</label>
+        <select id="lecMine"></select>
+      </div>
+    </div>
+
+    <div class="card" id="passBox">
+      <h2>내 구글 키</h2>
+      <p>사용량과 비용은 이 키의 주인에게 계산됩니다. 다른 사람의 키를 쓰거나 내 키를 남에게 보내지 마세요.</p>
+      <label for="userKey">Gemini API 키</label>
+      <input id="userKey" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="구글 AI 스튜디오에서 만든 키"
+             style="font-size:17px; letter-spacing:normal; text-align:left">
+      <label class="check">
+        <span>이 기기에 키 기억하기 (여럿이 쓰는 기기에서는 꺼 두세요)</span>
+        <input type="checkbox" id="keepKey" aria-label="이 기기에 키 기억하기">
+      </label>
+      <button class="small-btn" id="clearKey" type="button">저장된 키 지우기</button>
+      <p class="hint"><a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">구글 AI 스튜디오에서 키 만들기</a></p>
+      <label class="check">
+        <span>말소리가 구글 서버로 전송되고, 통역 음성은 AI가 말하는 사람의 목소리를 본떠 만든다는 것을 확인했습니다. 무료 이용분은 구글의 제품 개선에 쓰일 수 있습니다. 함께 대화하는 분에게도 알리고 동의를 받겠습니다.</span>
+        <input type="checkbox" id="agree" aria-label="안내 확인 및 동의">
+      </label>
+    </div>
+
+    <button class="big start" id="startBtn">통역 시작</button>
+
+  </section>
+
+  <!-- 통역 중 화면 -->
+  <section id="live" hidden>
+    <div class="card">
+      <div class="roombox" id="roomBox" hidden>
+        <div class="label">방 코드</div>
+        <div class="code" id="roomCode">----</div>
+        <button class="small-btn" id="copyLink">청취자용 링크 복사</button>
+        <div class="who" id="roomWho">아직 들어온 청취자가 없습니다</div>
+      </div>
+      <div class="status"><span class="dot" id="dot"></span><span id="statusText">연결 중…</span></div>
+      <label class="check" id="ttsBox" hidden>
+        <span>음성으로 읽기 (이어폰 권장)</span>
+        <input type="checkbox" id="ttsOn" checked aria-label="음성으로 읽기">
+      </label>
+      <div id="log"><div class="empty" id="empty">말씀하시면 여기에<br>원문과 통역 자막이 표시됩니다.</div></div>
+    </div>
+    <div class="bottombar">
+      <div class="meter" id="meterBox" aria-hidden="true"><div id="level"></div></div>
+      <button class="stopround" id="stopBtn" aria-label="끝내기"><span class="sq"></span></button>
+      <span class="stoplabel" id="stopLabel">끝내기</span>
+    </div>
+  </section>
+
+  <details>
+    <summary>진단 정보 (문제가 생기면 이 내용을 알려 주세요)</summary>
+    <pre id="diag"></pre>
+  </details>
+
+  <footer class="credit">제작 : 이동현 (<a href="https://leedonghyun.com" target="_blank" rel="noopener">https://leedonghyun.com</a>)</footer>
+
+<script type="module">
+// ===== 설정 =====
+const MODEL = 'gemini-4-live-translate';
+const GAP_MS = 2200;          // 이만큼 말이 멈추면 새 자막 말풍선을 시작
+const MAX_RETRY = 5;          // 연결이 끊겼을 때 자동 재연결 횟수
+const DB = '';   // 배포판은 강의 모드를 쓰지 않음
+const MAX_LANGS = 4;          // 강의 모드에서 동시에 통역할 최대 언어 수 (무료 한도 고려)
+const LISTENER_STALE_MS = 3 * 60 * 1000;   // 이 시간 동안 소식이 없는 청취자는 나간 것으로 봄
+
+const LANGS = [
+  ['ko', '한국어'], ['en', '영어'], ['ja', '일본어'], ['zh-CN', '중국어(간체)'], ['zh-TW', '중국어(번체)'],
+  ['es', '스페인어'], ['fr', '프랑스어'], ['de', '독일어'], ['ru', '러시아어'], ['vi', '베트남어'],
+  ['th', '태국어'], ['id', '인도네시아어'], ['pt-BR', '포르투갈어(브라질)'], ['it', '이탈리아어'],
+  ['ar', '아랍어'], ['hi', '힌디어'], ['tr', '튀르키예어'], ['mn', '몽골어'], ['uz', '우즈베크어']
+];
+const langName = code => (LANGS.find(l => l[0] === code) || [code, code])[1];
+
+// ===== 화면 요소 =====
+const $ = id => document.getElementById(id);
+const diagEl = $('diag');
+function diag(msg) {
+  const t = new Date().toLocaleTimeString('ko-KR');
+  diagEl.textContent = `[${t}] ${msg}\n` + diagEl.textContent.slice(0, 12000);
+}
+function showError(msg) { $('error').textContent = msg; $('error').hidden = !msg; if (msg) diag('오류: ' + msg); }
+window.addEventListener('error', e => diag('스크립트 오류: ' + e.message));
+window.addEventListener('unhandledrejection', e => diag('처리 안 된 오류: ' + ((e.reason && e.reason.message) || e.reason)));
+
+// 저장된 선택값 불러오기 (브라우저 저장소가 막혀 있어도 동작하도록)
+const store = {
+  get(k, d) { try { return localStorage.getItem(k) || d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch {} }
+};
+
+function fillSelect(sel, value) {
+  sel.innerHTML = LANGS.map(([c, n]) => `<option value="${c}">${n}</option>`).join('');
+  sel.value = value;
+  sel.addEventListener('change', () => store.set(sel.id, sel.value));
+}
+fillSelect($('convMine'), store.get('convMine', 'ko'));
+fillSelect($('convOther'), store.get('convOther', 'en'));
+fillSelect($('listenSpeaker'), store.get('listenSpeaker', 'en'));
+fillSelect($('listenMine'), store.get('listenMine', 'ko'));
+fillSelect($('lecLang'), store.get('lecLang', 'ko'));
+fillSelect($('lecMine'), store.get('lecMine', 'en'));
+
+$('swap').onclick = () => {
+  const a = $('convMine').value; $('convMine').value = $('convOther').value; $('convOther').value = a;
+  store.set('convMine', $('convMine').value); store.set('convOther', $('convOther').value);
+};
+
+let mode = 'conversation';
+let role = 'speaker';      // 강의 모드: speaker(화자) / listener(청취자)
+function updateStartLabel() {
+  $('startBtn').textContent = mode !== 'lecture' ? '통역 시작'
+    : role === 'speaker' ? '방 만들고 강의 시작' : '강의 듣기';
+  $('passBox').hidden = mode === 'lecture' && role === 'listener';
+}
+function selectMode(m) {
+  mode = m;
+  document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('active', b.dataset.mode === m));
+  document.querySelectorAll('[data-panel]').forEach(p => p.hidden = p.dataset.panel !== m);
+  updateStartLabel();
+}
+function selectRole(r) {
+  role = r;
+  document.querySelectorAll('.seg button').forEach(b => b.classList.toggle('active', b.dataset.role === r));
+  document.querySelectorAll('[data-role-panel]').forEach(p => p.hidden = p.dataset.rolePanel !== r);
+  updateStartLabel();
+}
+document.querySelectorAll('.tabs button').forEach(btn => btn.onclick = () => selectMode(btn.dataset.mode));
+document.querySelectorAll('.seg button').forEach(btn => btn.onclick = () => selectRole(btn.dataset.role));
+$('lecRoom').addEventListener('input', e => { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 4); });
+
+// 청취자용 링크(?room=1234)로 들어오면 바로 강의 듣기 화면으로
+const roomParam = new URLSearchParams(location.search).get('room');
+if (false && roomParam) {   // 배포판은 강의 모드를 쓰지 않음
+  selectMode('lecture'); selectRole('listener'); $('lecRoom').value = roomParam;
+}
+
+// ===== Gemini SDK 불러오기 =====
+let GoogleGenAI, Modality;
+const sdkReady = import('https://cdn.jsdelivr.net/npm/@google/genai@3.9.0/+esm')
+  .then(m => { GoogleGenAI = m.GoogleGenAI; Modality = m.Modality; diag('Gemini SDK 로드 완료'); })
+  .catch(e => showError('Gemini SDK를 불러오지 못했습니다. 인터넷 연결을 확인해 주세요. (' + e.message + ')'));
+
+// ===== 상태 =====
+let running = false;
+let sessions = [];
+let audioCtx = null, stream = null, workletNode = null;   // 마이크와 재생이 오디오 엔진 하나를 같이 씀
+let nextPlayTime = 0;      // 오디오 엔진 시계 기준, 다음 통역 음성을 이어 붙일 시각
+let gateUntil = 0;         // 실제 시계(performance.now) 기준, 이 시각까지 마이크 대신 무음 전송
+let gateOn = false;
+let cur = null;            // 지금 채우는 자막 말풍선
+let lastInputAt = 0;
+let audioChunks = 0;
+let activeSession = null;  // 지금 소리를 내는 통역 통로 (한 번에 하나만)
+let activeUntil = 0;
+// 미리 쌓아 둘 소리 길이(초): 0.1초에서 시작해 끊기면 늘리고, 매끄러우면 다시 줄임
+const PRE_MIN = 0.1, PRE_MAX = 0.4;
+let prebuffer = PRE_MIN;
+let lastChunkAt = 0;       // 마지막 소리 조각이 도착한 실제 시각
+let underrunThisRun = false;
+let wakeLock = null;
+
+function setStatus(text, kind) {
+  $('statusText').textContent = text;
+  $('dot').className = 'dot' + (kind ? ' ' + kind : '');
+}
+
+// ===== 사용자 본인의 Gemini API 키 (제작자 서버로 보내지 않고 구글에만 직접 연결) =====
+const KEY_NAME = 'liUserGeminiKey';
+$('userKey').value = store.get(KEY_NAME, '');
+$('keepKey').checked = !!$('userKey').value;
+$('agree').checked = store.get('liAgree', '') === '1';
+function dropKey() { try { localStorage.removeItem(KEY_NAME); } catch {} }
+function saveKey() {
+  const k = $('userKey').value.trim();
+  if ($('keepKey').checked && k) store.set(KEY_NAME, k); else dropKey();
+}
+$('userKey').addEventListener('change', saveKey);
+$('keepKey').addEventListener('change', saveKey);
+$('agree').addEventListener('change', () => store.set('liAgree', $('agree').checked ? '1' : ''));
+$('clearKey').onclick = () => { $('userKey').value = ''; $('keepKey').checked = false; dropKey(); showToast('저장된 키를 지웠습니다', 2000); };
+function checkBeforeStart() {
+  if (!$('userKey').value.trim()) return '내 구글 키를 먼저 넣어 주세요.';
+  if (!$('agree').checked) return '안내 내용을 읽고 확인란을 눌러 주세요.';
+  return '';
+}
+async function getToken() { return $('userKey').value.trim(); }
+
+// ===== 마이크: 48kHz 등 → 16kHz 16비트 PCM, 100ms 단위 =====
+const WORKLET_CODE = `
+class Pcm16Downsampler extends AudioWorkletProcessor {
+  constructor() {
+    super();
+    this.ratio = sampleRate / 16000;
+    this.acc = 0; this.sum = 0; this.cnt = 0;
+    this.buf = new Int16Array(1600); this.n = 0;
+  }
+  process(inputs) {
+    const ch = inputs[0] && inputs[0][0];
+    if (!ch) return true;
+    for (let i = 0; i < ch.length; i++) {
+      this.sum += ch[i]; this.cnt++; this.acc += 1;
+      if (this.acc >= this.ratio) {
+        this.acc -= this.ratio;
+        let s = this.sum / this.cnt; this.sum = 0; this.cnt = 0;
+        s = s > 1 ? 1 : (s < -1 ? -1 : s);
+        this.buf[this.n++] = s < 0 ? s * 0x8000 : s * 0x7fff;
+        if (this.n === this.buf.length) {
+          this.port.postMessage(this.buf.buffer, [this.buf.buffer]);
+          this.buf = new Int16Array(1600); this.n = 0;
+        }
+      }
+    }
+    return true;
+  }
+}
+registerProcessor('pcm16-downsampler', Pcm16Downsampler);
+`;
+
+async function startMic() {
+  stream = await navigator.mediaDevices.getUserMedia({
+    audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 }
+  });
+  const url = URL.createObjectURL(new Blob([WORKLET_CODE], { type: 'application/javascript' }));
+  await audioCtx.audioWorklet.addModule(url);
+  const src = audioCtx.createMediaStreamSource(stream);
+  workletNode = new AudioWorkletNode(audioCtx, 'pcm16-downsampler');
+  workletNode.port.onmessage = e => onMicChunk(new Int16Array(e.data));
+  const mute = audioCtx.createGain(); mute.gain.value = 0;
+  src.connect(workletNode); workletNode.connect(mute); mute.connect(audioCtx.destination);
+  diag(`마이크 시작 (원래 ${audioCtx.sampleRate}Hz → 16000Hz로 변환)`);
+}
+
+function bytesToB64(bytes) {
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+function b64ToBytes(b64) {
+  const bin = atob(b64); const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+// 실제 시계로 판단하므로, 휴대폰이 오디오를 잠시 멈춰도 마이크가 계속 막히지 않습니다.
+function isPlaying() { return performance.now() < gateUntil; }
+
+function onMicChunk(pcm) {
+  // 소리 크기 표시
+  let sq = 0; for (let i = 0; i < pcm.length; i += 4) sq += pcm[i] * pcm[i];
+  const rms = Math.sqrt(sq / (pcm.length / 4)) / 32768;
+  $('level').style.width = Math.min(100, rms * 400) + '%';
+  if (!running) return;
+
+  // 스피커 모드: 통역 음성이 나오는 동안에는 무음을 보내 되울림을 막음
+  let data = pcm;
+  if (gateOn && isPlaying()) data = new Int16Array(pcm.length);
+  const b64 = bytesToB64(new Uint8Array(data.buffer));
+  for (const s of sessions) {
+    if (s.session && s.ready) sendAudio(s, b64);
+    else {
+      // 아직 연결 준비 중: 최근 6초 분량을 모아 두었다가 준비되면 바로 보냄 (첫 말이 잘리지 않게)
+      (s.pending = s.pending || []).push(b64);
+      if (s.pending.length > 60) s.pending.shift();
+    }
+  }
+}
+function sendAudio(s, b64) {
+  try { s.session.sendRealtimeInput({ audio: { data: b64, mimeType: 'audio/pcm;rate=16000' } }); }
+  catch (e) { /* 재연결 중일 수 있음 */ }
+}
+// 통로가 준비되면 모아 둔 소리를 보냄
+function markReady(s) {
+  if (s.ready) return;
+  s.ready = true;
+  const q = s.pending || []; s.pending = [];
+  if (q.length) diag(`${s.label}: 준비 중에 모아 둔 소리 ${(q.length / 10).toFixed(1)}초 전송`);
+  for (const b64 of q) sendAudio(s, b64);
+}
+
+// ===== 통역 음성 재생 (24kHz 16비트 PCM) =====
+// 소리 조각의 크기(0~1). 통역 모델은 말이 없을 때도 무음 조각을 계속 보내므로 이것으로 구분함
+const LOUD = 0.008;
+function partLevel(p) {
+  if (p._level !== undefined) return p._level;
+  const bytes = b64ToBytes(p.inlineData.data);
+  const pcm = new Int16Array(bytes.buffer, 0, bytes.byteLength >> 1);
+  let sq = 0, n = 0;
+  for (let i = 0; i < pcm.length; i += 4) { sq += pcm[i] * pcm[i]; n++; }
+  p._level = n ? Math.sqrt(sq / n) / 32768 : 0;
+  return p._level;
+}
+function isLoud(p) { return partLevel(p) > LOUD; }
+
+function playPcm(b64, loud) {
+  if (!audioCtx) return;
+  if (audioCtx.state !== 'running') { audioCtx.resume().catch(() => {}); }
+  // 무음 조각: 재생 대기열이 이미 0.3초 넘게 밀려 있으면 버려서 통역이 점점 늦어지지 않게 함
+  if (!loud && nextPlayTime - audioCtx.currentTime > 0.3) return;
+  const bytes = b64ToBytes(b64);
+  const pcm = new Int16Array(bytes.buffer, 0, bytes.byteLength >> 1);
+  if (!pcm.length) return;
+  const buf = audioCtx.createBuffer(1, pcm.length, 24000);
+  const ch = buf.getChannelData(0);
+  for (let i = 0; i < pcm.length; i++) ch[i] = pcm[i] / 32768;
+  const src = audioCtx.createBufferSource();
+  src.buffer = buf; src.connect(audioCtx.destination);
+  const now = audioCtx.currentTime;
+  const wall = performance.now();
+  let t = nextPlayTime;
+  if (nextPlayTime < now + 0.02) {
+    if (!loud) {
+      // 무음은 미리 쌓지 않고 바로 재생 (끊김 계산에도 넣지 않음)
+      src.start(now); nextPlayTime = now + buf.duration;
+      return;
+    }
+    if (lastChunkAt && wall - lastChunkAt < 800) {
+      // 같은 문장인데 소리가 바닥남 → 끊김. 다음부터 조금 더 쌓아 둠
+      prebuffer = Math.min(PRE_MAX, prebuffer + 0.05);
+      underrunThisRun = true;
+      diag(`소리 끊김 감지 → 미리 쌓는 시간 ${prebuffer.toFixed(2)}초로 늘림`);
+    } else {
+      // 새 문장 시작. 지난 문장이 매끄러웠으면 조금 줄임
+      if (!underrunThisRun && prebuffer > PRE_MIN) prebuffer = Math.max(PRE_MIN, prebuffer - 0.02);
+      underrunThisRun = false;
+    }
+    t = now + prebuffer;
+  }
+  src.start(t); nextPlayTime = t + buf.duration;
+  if (!loud) return;
+  lastChunkAt = wall;
+  // 되울림 방지: 목소리가 있는 조각만, 남은 재생 시간 + 0.4초 동안 막고, 최대 8초를 넘지 않게
+  const leftMs = Math.min(8000, (nextPlayTime - now) * 1000 + 400);
+  gateUntil = Math.max(gateUntil, performance.now() + leftMs);
+  if (++audioChunks === 1) diag('통역 음성 수신 시작');
+}
+
+// 언어 코드 비교 (en-US 와 en 은 같은 언어로 봄)
+function sameLang(a, b) {
+  if (!a || !b) return false;
+  return a.toLowerCase().split(/[-_]/)[0] === b.toLowerCase().split(/[-_]/)[0];
+}
+
+// 이 통로의 통역을 내보내도 되는지: 말한 언어로 다시 통역하는 통로, 다른 통로가 말하는 중이면 막음
+function mayOutput(s) {
+  if (s.inLang && sameLang(s.inLang, s.target)) {
+    if (!s.droppedNoted) { diag(`${s.label}: 같은 언어(${s.inLang}) 출력은 건너뜀`); s.droppedNoted = true; }
+    return false;
+  }
+  const nowMs = performance.now();
+  if (activeSession && activeSession !== s && nowMs < activeUntil) return false;
+  activeSession = s;
+  activeUntil = nowMs + 1500;
+  return true;
+}
+
+// ===== 자막 말풍선 =====
+// 말을 시작하면 원문 자막이 바로 나오고, 통역 결과가 오면 같은 말풍선에 이어서 표시됩니다.
+function newBubble() {
+  $('empty') && $('empty').remove();
+  const el = document.createElement('div');
+  el.className = 'bubble';
+  el.innerHTML = `<div class="tag">인식 중…</div><div class="orig"></div><div class="trans"></div>`;
+  $('log').appendChild(el);
+  const b = { el, tag: el.querySelector('.tag'), orig: el.querySelector('.orig'), trans: el.querySelector('.trans'),
+              origText: '', transText: '', owner: null, lastOut: 0 };
+  return b;
+}
+function scrollLog() { const l = $('log'); l.scrollTop = l.scrollHeight; }
+
+function handleMessage(s, m) {
+  const sc = m.serverContent;
+  if (!sc) return;
+  const now = Date.now();
+  if (s.msgCount++ < 3) diag(`${s.label}: 메시지 ${Object.keys(sc).join(', ')}`);
+
+  if (sc.interrupted) diag(`${s.label}: 통역 중단 신호`);
+
+  // 감지된 말한 언어 기록
+  if (sc.inputTranscription && sc.inputTranscription.languageCode && sc.inputTranscription.languageCode !== s.inLang) {
+    s.inLang = sc.inputTranscription.languageCode;
+    s.droppedNoted = false;
+    if (s === sessions[0]) diag('감지된 언어: ' + s.inLang);
+  }
+
+  // 원문 자막: 모든 세션이 같은 소리를 들으므로 첫 번째 세션 것만 사용
+  if (sc.inputTranscription && sc.inputTranscription.text && s === sessions[0]) {
+    if (!cur || now - lastInputAt > GAP_MS) cur = newBubble();
+    cur.origText += sc.inputTranscription.text;
+    cur.orig.textContent = cur.origText.trim();
+    lastInputAt = now;
+    scrollLog();
+  }
+
+  const parts = ((sc.modelTurn && sc.modelTurn.parts) || []).filter(p => p.inlineData && p.inlineData.data);
+  const hasText = !!(sc.outputTranscription && sc.outputTranscription.text);
+  const hasVoice = parts.some(isLoud);
+  if (hasText || hasVoice) {
+    if (!mayOutput(s)) return;
+    activeUntil = performance.now() + 1500;
+  } else if (parts.length && activeSession !== s) {
+    return;   // 무음 조각은 지금 말하는 통로의 것만 재생 (자연스러운 쉼 유지)
+  }
+
+  // 통역 자막
+  if (sc.outputTranscription && sc.outputTranscription.text) {
+    if (!cur || (cur.owner && cur.owner !== s) || (cur.owner === s && now - cur.lastOut > GAP_MS * 2)) cur = newBubble();
+    if (!cur.owner) { cur.owner = s; cur.el.classList.add(s.side); cur.tag.textContent = s.tag; }
+    cur.transText += sc.outputTranscription.text;
+    cur.trans.textContent = cur.transText.trim();
+    cur.lastOut = now;
+    scrollLog();
+  }
+
+  for (const p of parts) playPcm(p.inlineData.data, isLoud(p));
+}
+
+// ===== Gemini Live Translate 연결 =====
+async function connectSession(s) {
+  s.ready = false;
+  const token = await getToken();
+  const ai = new GoogleGenAI({ apiKey: token, httpOptions: { apiVersion: 'v1beta' } });
+  s.session = await ai.live.connect({
+    model: MODEL,
+    config: {
+      responseModalities: [Modality.AUDIO],
+      inputAudioTranscription: {},
+      outputAudioTranscription: {},
+      translationConfig: { targetLanguageCode: s.target, echoTargetLanguage: false }
+    },
+    callbacks: {
+      onopen: () => diag(`${s.label}: 연결됨`),
+      onmessage: m => { if (m.setupComplete) markReady(s); trackStats(s, m); s.onMessage ? s.onMessage(m) : handleMessage(s, m); },
+      onerror: e => diag(`${s.label}: 오류 ${(e && e.message) || e}`),
+      onclose: e => {
+        diag(`${s.label}: 연결 종료 (코드 ${e && e.code}${e && e.reason ? ', ' + e.reason : ''})`);
+        s.session = null; s.ready = false;
+        const why = (e && e.reason) || '';
+        if (running && !s.closing && /api key|permission|unauthenticated/i.test(why)) {
+          s.closing = true;
+          stopAll().then(() => showError('구글 키가 맞지 않거나 사용할 수 없는 키입니다. 키를 다시 확인해 주세요.'));
+          return;
+        }
+        if (running && !s.closing && /quota|resource.?exhausted|billing/i.test(why)) {
+          s.closing = true;
+          stopAll().then(() => showError('이 키의 사용 한도에 도달했습니다. 잠시 뒤 다시 하거나 구글 AI 스튜디오에서 사용량을 확인해 주세요.'));
+          return;
+        }
+        if (running && !s.closing && sessions.includes(s)) reconnect(s);
+      }
+    }
+  });
+  s.retry = 0;
+  s.pendingSince = 0;
+  // 혹시 '준비 완료' 신호를 못 받더라도 1.5초 뒤에는 소리를 보내기 시작 (안전장치)
+  const mine = s.session;
+  setTimeout(() => { if (s.session === mine && !s.ready) { diag(`${s.label}: 준비 신호 없이 전송 시작`); markReady(s); } }, 1500);
+}
+
+// ===== 상태 기록과 멈춤 자동 복구 =====
+let watchTimer = null, lastStatAt = 0;
+function trackStats(s, m) {
+  const sc = m.serverContent;
+  if (!sc) return;
+  s.st = s.st || { in: 0, out: 0, audio: 0 };
+  const now = Date.now();
+  if (sc.inputTranscription && sc.inputTranscription.text) {
+    s.st.in++; s.lastInAt = now;
+    if (!s.pendingSince) s.pendingSince = now;   // 통역을 기다리기 시작한 시각
+  }
+  if (sc.outputTranscription && sc.outputTranscription.text) { s.st.out++; s.pendingSince = 0; }
+  const parts = (sc.modelTurn && sc.modelTurn.parts) || [];
+  for (const p of parts) {
+    if (!(p.inlineData && p.inlineData.data)) continue;
+    if (isLoud(p)) { s.st.audio++; s.pendingSince = 0; } else s.st.quiet = (s.st.quiet || 0) + 1;
+  }
+}
+function startWatchdog() {
+  clearInterval(watchTimer);
+  lastStatAt = Date.now();
+  watchTimer = setInterval(watchdog, 2000);
+}
+function watchdog() {
+  if (!running) return;
+  const now = Date.now();
+  // 10초마다 각 통로가 받은 말 인식/통역/음성 개수 기록
+  if (now - lastStatAt >= 10000) {
+    lastStatAt = now;
+    diag('상태 · ' + sessions.map(s => {
+      const st = s.st || { in: 0, out: 0, audio: 0 };
+      return `${s.label}${s.session ? '' : '(연결 안 됨)'} 인식 ${st.in} · 통역 ${st.out} · 음성 ${st.audio} · 무음 ${st.quiet || 0}`;
+    }).join(' / ') + (gateOn ? ` · 되울림 방지 ${isPlaying() ? '작동 중' : '대기'}` : ''));
+    for (const s of sessions) s.st = { in: 0, out: 0, audio: 0, quiet: 0 };
+  }
+  // 말은 계속 인식되는데 10초 넘게 통역이 없으면 그 통로를 다시 연결
+  for (const s of sessions) {
+    if (!s.session || s.reconnecting) continue;
+    const shouldTranslate = s.inLang && !sameLang(s.inLang, s.target);
+    if (shouldTranslate && s.pendingSince && now - s.pendingSince > 10000
+        && now - (s.lastInAt || 0) < 3000 && now - (s.lastKick || 0) > 30000) {
+      s.lastKick = now; s.pendingSince = 0;
+      diag(`${s.label}: 10초 넘게 통역이 없어 다시 연결합니다`);
+      try { s.session.close(); } catch {}
+    }
+  }
+}
+
+async function reconnect(s) {
+  if (s.reconnecting) return;
+  s.reconnecting = true;
+  while (running && !s.session && !s.closing && sessions.includes(s) && s.retry < MAX_RETRY) {
+    s.retry++;
+    setStatus(`다시 연결하는 중… (${s.retry}/${MAX_RETRY})`, 'wait');
+    await new Promise(r => setTimeout(r, 800 * s.retry));
+    try { await connectSession(s); } catch (e) { diag(`${s.label}: 재연결 실패 - ${e.message}`); }
+  }
+  s.reconnecting = false;
+  if (!running || s.closing || !sessions.includes(s)) return;
+  if (s.session) setStatus(readyText(), 'on');
+  else { showError('통역 서버에 다시 연결하지 못했습니다. 통역을 끝냈다가 다시 시작해 주세요.'); setStatus('연결 끊김', ''); }
+}
+
+function readyText() {
+  if (mode === 'lecture') return `강의 중 · ${langName(lec ? lec.lang : '')}로 말씀하세요`;
+  return mode === 'conversation'
+    ? `듣는 중 · ${langName($('convMine').value)} ⇄ ${langName($('convOther').value)}`
+    : `듣는 중 · ${langName($('listenMine').value)}(으)로 통역`;
+}
+
+
+// ===== 3, 2, 1 카운트다운: 숫자는 3초, 실제로 연결이 끝나야 '말씀하세요' =====
+let cdTimer = null, cdStop = false;
+function setCd(text, cls, sub) {
+  const n = $('cdNum');
+  n.className = 'num ' + (cls || '');
+  void n.offsetWidth; n.classList.add('pop');   // 숫자가 바뀔 때마다 톡 튀어나오는 효과
+  n.textContent = text;
+  if (sub !== undefined) $('cdSub').innerHTML = sub;
+}
+function hideCountdown() { cdStop = true; clearTimeout(cdTimer); $('countdown').hidden = true; }
+// isReady: 모든 통로가 준비됐는지 알려 주는 함수
+async function runCountdown(isReady) {
+  cdStop = false;
+  $('countdown').hidden = false;
+  setCd('3', '', '통역을 준비하고 있어요.<br>숫자가 끝나면 말씀해 주세요.');
+  const wait = ms => new Promise(r => { cdTimer = setTimeout(r, ms); });
+  for (const n of ['2', '1']) { await wait(1000); if (cdStop) return; setCd(n); }
+  await wait(1000); if (cdStop) return;
+  const t0 = Date.now();
+  if (!isReady()) setCd('조금만 기다려 주세요…', 'wait', '인터넷 상태에 따라 몇 초 더 걸릴 수 있어요.');
+  while (!isReady()) {
+    await wait(150); if (cdStop) return;
+    if (Date.now() - t0 > 15000) { hideCountdown(); return; }   // 너무 오래 걸리면 그냥 닫음 (오류는 따로 안내)
+  }
+  setCd('말씀하세요', 'go', '지금부터 통역합니다.');
+  await wait(900); if (cdStop) return;
+  hideCountdown();
+}
+const allReady = () => sessions.length > 0 && sessions.every(s => s.ready);
+
+let toastTimer = null;
+function showToast(text, ms) {
+  const t = $('toast'); t.textContent = text; t.hidden = false;
+  clearTimeout(toastTimer);
+  if (ms) toastTimer = setTimeout(() => { t.hidden = true; }, ms);
+}
+
+// ===== 시작 / 종료 =====
+$('startBtn').onclick = async () => {
+  showError('');
+  const notReady = checkBeforeStart();
+  if (notReady) { showError(notReady); window.scrollTo(0, 0); return; }
+  saveKey();
+  if (mode === 'lecture') {
+    $('startBtn').disabled = true;
+    try { role === 'speaker' ? await startSpeaker() : await joinAsListener(); }
+    catch (e) {
+      let msg = e.message || String(e);
+      if (e.name === 'NotAllowedError') msg = '마이크 권한이 거부되었습니다. 주소창 옆 자물쇠 아이콘에서 마이크를 허용해 주세요.';
+      showError('시작하지 못했습니다: ' + msg);
+      await stopAll();
+    } finally { $('startBtn').disabled = false; }
+    return;
+  }
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    showError('이 브라우저에서는 마이크를 쓸 수 없습니다. 크롬이나 사파리 최신 버전으로 https 주소에서 열어 주세요.');
+    return;
+  }
+  if (mode === 'conversation' && $('convMine').value === $('convOther').value) {
+    showError('내 언어와 상대 언어가 같습니다. 서로 다른 언어를 골라 주세요.');
+    return;
+  }
+
+  // 휴대폰에서 소리가 나도록, 버튼을 누른 바로 그 순간 오디오를 준비합니다.
+  makeAudio();
+  nextPlayTime = 0; gateUntil = 0; cur = null; lastInputAt = 0; audioChunks = 0; activeSession = null; activeUntil = 0; prebuffer = PRE_MIN; lastChunkAt = 0; underrunThisRun = false;
+
+  $('startBtn').disabled = true;
+  showLive(false);
+  setStatus('준비 중…', 'wait');
+
+  try {
+    await audioCtx.resume();
+    await sdkReady;
+    if (!GoogleGenAI) throw new Error('Gemini SDK가 준비되지 않았습니다.');
+
+    if (mode === 'conversation') {
+      const mine = $('convMine').value, other = $('convOther').value;
+      gateOn = $('gate').checked;
+      sessions = [
+        { label: `→${langName(other)}`, target: other, side: 'me', tag: `내 말 → ${langName(other)}` },
+        { label: `→${langName(mine)}`, target: mine, side: 'them', tag: `상대 말 → ${langName(mine)}` }
+      ];
+    } else {
+      const mine = $('listenMine').value;
+      gateOn = false;
+      sessions = [{ label: `→${langName(mine)}`, target: mine, side: 'them', tag: `화자 → ${langName(mine)}` }];
+    }
+    for (const s of sessions) Object.assign(s, { session: null, retry: 0, msgCount: 0, inLang: null, droppedNoted: false });
+
+    running = true;
+    runCountdown(allReady);
+    setStatus('마이크 켜는 중…', 'wait');
+    await startMic();
+
+    setStatus('통역 서버에 연결 중…', 'wait');
+    await Promise.all(sessions.map(s => connectSession(s)));
+    setStatus(readyText(), 'on');
+    startWatchdog();
+
+    try { wakeLock = await navigator.wakeLock.request('screen'); } catch { /* 지원 안 하면 무시 */ }
+  } catch (e) {
+    let msg = e.message || String(e);
+    if (e.name === 'NotAllowedError') msg = '마이크 권한이 거부되었습니다. 주소창 옆 자물쇠 아이콘에서 마이크를 허용해 주세요.';
+    showError('시작하지 못했습니다: ' + msg);
+    await stopAll();
+  } finally {
+    $('startBtn').disabled = false;
+  }
+};
+
+function makeAudio() {
+  audioCtx = new AudioContext();
+  audioCtx.onstatechange = () => {
+    if (!audioCtx) return;
+    diag('오디오 상태: ' + audioCtx.state);
+    if (running && audioCtx.state !== 'running' && audioCtx.state !== 'closed') audioCtx.resume().catch(() => {});
+  };
+}
+
+function showLive(isListener) {
+  $('setup').hidden = true; $('live').hidden = false;
+  $('stopLabel').textContent = isListener ? '나가기' : '끝내기';
+  $('stopBtn').setAttribute('aria-label', isListener ? '나가기' : '끝내기');
+  $('log').classList.toggle('listener', !!isListener);
+  $('roomBox').hidden = true; $('ttsBox').hidden = !isListener; $('meterBox').hidden = !!isListener;
+  $('log').innerHTML = '<div class="empty" id="empty">' + (isListener ? '강사가 말하면 여기에<br>원문과 통역 자막이 표시됩니다.'
+    : '말씀하시면 여기에<br>원문과 통역 자막이 표시됩니다.') + '</div>';
+}
+
+async function stopAll() {
+  clearInterval(watchTimer); watchTimer = null;
+  hideCountdown(); $('toast').hidden = true;
+  await stopLecture();
+  running = false;
+  for (const s of sessions) { try { s.session && s.session.close(); } catch {} s.session = null; }
+  sessions = [];
+  if (stream) stream.getTracks().forEach(t => t.stop());
+  stream = null;
+  try { workletNode && workletNode.disconnect(); } catch {}
+  const ctx = audioCtx; audioCtx = null; workletNode = null;
+  try { ctx && await ctx.close(); } catch {}
+  try { wakeLock && await wakeLock.release(); } catch {}
+  wakeLock = null;
+  $('level').style.width = '0';
+  $('live').hidden = true; $('setup').hidden = false;
+  diag('통역 종료');
+}
+$('stopBtn').onclick = stopAll;
+$('copyLink').onclick = async () => {
+  if (!lec) return;
+  const link = `${location.origin}${location.pathname}?room=${lec.room}`;
+  try { await navigator.clipboard.writeText(link); $('copyLink').textContent = '복사됨'; }
+  catch { prompt('이 링크를 복사해 청취자에게 보내 주세요', link); }
+  setTimeout(() => { $('copyLink').textContent = '청취자용 링크 복사'; }, 2000);
+};
+
+
+// =====================================================================
+// ===== 강의 모드 =====================================================
+// 중계소(Firebase Realtime Database) 구조
+//   rooms/{방코드}/meta              {lang, active, createdAt}
+//   rooms/{방코드}/listeners/{id}    {lang, ts}       청취자가 30초마다 갱신
+//   rooms/{방코드}/lines/{줄id}      {o: 원문, ts}
+//   rooms/{방코드}/tr/{언어}/{줄id}  {t: 통역문, ts}
+// =====================================================================
+let lec = null;
+
+async function fbGet(path) {
+  const r = await fetch(`${DB}/${path}.json`);
+  if (!r.ok) throw new Error('중계소 읽기 실패 (' + r.status + ')');
+  return r.json();
+}
+async function fbPut(path, value) {
+  const r = await fetch(`${DB}/${path}.json`, { method: 'PUT', body: JSON.stringify(value) });
+  if (!r.ok) throw new Error('중계소 쓰기 실패 (' + r.status + ')');
+}
+function fbBeacon(path, method, value) {   // 화면을 닫을 때도 전송되도록
+  try { fetch(`${DB}/${path}.json`, { method, body: value === undefined ? undefined : JSON.stringify(value), keepalive: true }); } catch {}
+}
+function fbStream(path, onChange) {
+  const es = new EventSource(`${DB}/${path}.json`);
+  const handle = kind => e => { try { onChange(kind, JSON.parse(e.data)); } catch (err) { diag('중계 데이터 오류: ' + err.message); } };
+  es.addEventListener('put', handle('put'));
+  es.addEventListener('patch', handle('patch'));
+  es.onerror = () => diag('중계 연결 재시도 중…');
+  lec.streams.push(es);
+  return es;
+}
+// 실시간 변경 내용을 내 쪽 복사본에 반영
+function applyChange(root, kind, msg) {
+  const segs = (msg.path || '/').split('/').filter(Boolean);
+  const setAt = (obj, path, val) => {
+    if (!path.length) return;
+    let o = obj;
+    for (let i = 0; i < path.length - 1; i++) {
+      if (typeof o[path[i]] !== 'object' || o[path[i]] === null) o[path[i]] = {};
+      o = o[path[i]];
+    }
+    const last = path[path.length - 1];
+    if (val === null) delete o[last]; else o[last] = val;
+  };
+  if (kind === 'put') {
+    if (!segs.length) {
+      for (const k of Object.keys(root)) delete root[k];
+      if (msg.data && typeof msg.data === 'object') Object.assign(root, msg.data);
+    } else setAt(root, segs, msg.data);
+  } else {
+    for (const k of Object.keys(msg.data || {})) setAt(root, [...segs, ...k.split('/').filter(Boolean)], msg.data[k]);
+  }
+}
+
+// 자막 쓰기를 0.25초씩 모아서 한 번에 보냄
+function lecQueue(subPath, value) {
+  lec.pending[subPath] = value;
+  if (!lec.flushTimer) lec.flushTimer = setTimeout(lecFlush, 250);
+}
+async function lecFlush() {
+  if (!lec) return;
+  lec.flushTimer = null;
+  const patch = lec.pending; lec.pending = {};
+  if (!Object.keys(patch).length) return;
+  try {
+    const r = await fetch(`${DB}/rooms/${lec.room}.json`, { method: 'PATCH', body: JSON.stringify(patch) });
+    if (!r.ok) diag('자막 전송 실패 (' + r.status + ')');
+  } catch (e) { diag('자막 전송 실패: ' + e.message); }
+}
+
+function speakerBaseLang(lang) { return sameLang(lang, 'en') ? 'ko' : 'en'; }
+
+function makeLectureSession(target) {
+  const s = {
+    label: `→${langName(target)}`, target, side: 'them', tag: '',
+    session: null, retry: 0, msgCount: 0, inLang: null, droppedNoted: false,
+    lineId: lec.order.length ? lec.order[lec.order.length - 1] : null, trText: '', lastOut: 0, unusedSince: 0
+  };
+  s.onMessage = m => handleLectureMessage(s, m);
+  return s;
+}
+
+// ----- 화자 -----
+async function startSpeaker() {
+  const lang = $('lecLang').value;
+  makeAudio();
+  showLive(false);
+  setStatus('방 만드는 중…', 'wait');
+  await audioCtx.resume();
+  await sdkReady;
+  if (!GoogleGenAI) throw new Error('Gemini SDK가 준비되지 않았습니다.');
+
+  // 비어 있는 4자리 방 코드 고르기
+  let code = null;
+  for (let i = 0; i < 10 && !code; i++) {
+    const c = String(1000 + Math.floor(Math.random() * 9000));
+    const meta = await fbGet(`rooms/${c}/meta`);
+    if (!meta || !meta.active || Date.now() - (meta.createdAt || 0) > 6 * 3600 * 1000) code = c;
+  }
+  if (!code) throw new Error('빈 방 코드를 찾지 못했습니다. 잠시 후 다시 시도해 주세요.');
+  await fbPut(`rooms/${code}`, { meta: { lang, active: true, createdAt: Date.now() } });
+
+  lec = { role: 'speaker', room: code, lang, streams: [], timers: [], pending: {}, flushTimer: null,
+          order: [], lines: {}, curLine: null, lastInputAt: 0, listeners: {}, need: new Set() };
+  diag(`강의방 ${code} 만듦 (강의 언어: ${langName(lang)})`);
+  $('roomBox').hidden = false; $('roomCode').textContent = code;
+
+  // 원문 자막용 기본 통로 1개 (청취자가 들어오면 언어별 통로 추가)
+  gateOn = false;
+  nextPlayTime = 0; gateUntil = 0; audioChunks = 0;
+  sessions = [makeLectureSession(speakerBaseLang(lang))];
+  sessions[0].base = true;
+
+  running = true;
+  runCountdown(allReady);
+  setStatus('마이크 켜는 중…', 'wait');
+  await startMic();
+  setStatus('통역 서버에 연결 중…', 'wait');
+  await connectSession(sessions[0]);
+
+  // 청취자 목록 실시간 확인
+  fbStream(`rooms/${code}/listeners`, (kind, msg) => { applyChange(lec.listeners, kind, msg); syncLectureSessions(); });
+  lec.timers.push(setInterval(syncLectureSessions, 10000));
+  setStatus(readyText(), 'on');
+  startWatchdog();
+  try { wakeLock = await navigator.wakeLock.request('screen'); } catch {}
+}
+
+// 청취자들이 고른 언어에 맞춰 통역 통로를 열고 닫음
+async function syncLectureSessions() {
+  if (!lec || lec.role !== 'speaker' || !running) return;
+  const now = Date.now();
+  const counts = {};
+  for (const v of Object.values(lec.listeners)) {
+    if (!v || !v.lang || now - (v.ts || 0) > LISTENER_STALE_MS) continue;
+    counts[v.lang] = (counts[v.lang] || 0) + 1;
+  }
+  const total = Object.values(counts).reduce((a, b) => a + b, 0);
+  $('roomWho').textContent = total
+    ? `청취자 ${total}명 · ` + Object.entries(counts).map(([l, n]) => `${langName(l)} ${n}`).join(' · ')
+    : '아직 들어온 청취자가 없습니다';
+
+  // 강의 언어와 같은 언어 청취자는 원문 자막만 보면 되므로 통역 불필요
+  const wanted = Object.keys(counts).filter(l => !sameLang(l, lec.lang));
+  if (wanted.length > MAX_LANGS) diag(`언어가 ${wanted.length}개입니다. 무료 한도 때문에 ${MAX_LANGS}개까지만 통역합니다.`);
+  lec.need = new Set(wanted.slice(0, MAX_LANGS));
+
+  for (const l of lec.need) {
+    if (sessions.some(s => s.target === l)) continue;
+    const s = makeLectureSession(l);
+    sessions.push(s);
+    diag(`${langName(l)} 청취자 입장 → 통역 통로 추가`);
+    showToast(`${langName(l)} 통역 준비 중… 잠시 후 말씀해 주세요`);
+    const t0 = Date.now();
+    const iv = setInterval(() => {
+      if (!running || !sessions.includes(s)) { clearInterval(iv); return; }
+      if (s.ready) { clearInterval(iv); showToast(`${langName(l)} 통역 준비 완료`, 2500); }
+      else if (Date.now() - t0 > 20000) { clearInterval(iv); $('toast').hidden = true; }
+    }, 200);
+    connectSession(s).catch(e => { diag(`${s.label}: 연결 실패 - ${e.message}`); reconnect(s); });
+  }
+  // 3분 넘게 필요 없는 통로는 닫음 (기본 통로는 유지)
+  for (const s of [...sessions]) {
+    if (s.base || lec.need.has(s.target)) { s.unusedSince = 0; continue; }
+    if (!s.unusedSince) s.unusedSince = now;
+    if (now - s.unusedSince > 3 * 60000) {
+      s.closing = true;
+      sessions = sessions.filter(x => x !== s);
+      try { s.session && s.session.close(); } catch {}
+      diag(`${langName(s.target)} 청취자 없음 → 통역 통로 닫음`);
+    }
+  }
+}
+
+// 문장 끝 기호(. ? ! 。 ？ ！) 개수와 끝남 여부
+function countSentences(t) { return ((t || '').match(/[.?!。？！]+/g) || []).length; }
+function endsSentence(t) { return /[.?!。？！]["'”’)]*\s*$/.test(t || ''); }
+
+function handleLectureMessage(s, m) {
+  const sc = m.serverContent;
+  if (!sc || !lec) return;
+  const now = Date.now();
+  if (s.msgCount++ < 2) diag(`${s.label}: 메시지 ${Object.keys(sc).join(', ')}`);
+
+  if (sc.inputTranscription && sc.inputTranscription.languageCode) s.inLang = sc.inputTranscription.languageCode;
+
+  // 원문: 기본 통로의 인식 결과만 사용
+  if (sc.inputTranscription && sc.inputTranscription.text && s === sessions[0]) {
+    if (!lec.curLine || now - lec.lastInputAt > GAP_MS) {
+      const id = 'L' + now;
+      lec.curLine = { id, o: '', bubble: newBubble() };
+      lec.curLine.bubble.tag.textContent = '원문';
+      lec.order.push(id); lec.lines[id] = lec.curLine;
+      if (lec.order.length > 200) delete lec.lines[lec.order.shift()];
+    }
+    lec.curLine.o += sc.inputTranscription.text;
+    lec.lastInputAt = now;
+    lec.curLine.bubble.orig.textContent = lec.curLine.o.trim();
+    scrollLog();
+    lecQueue(`lines/${lec.curLine.id}`, { o: lec.curLine.o.trim(), ts: now });
+  }
+
+  // 통역문: 열려 있는 통로의 통역은 모두 중계 (청취자 신호가 잠시 끊겨도 자막이 멈추지 않도록)
+  // 화자 폰에서는 소리를 내지 않음
+  if (sc.outputTranscription && sc.outputTranscription.text) {
+    if (s.inLang && sameLang(s.inLang, s.target)) return;
+    if (!s.lineId || now - s.lastOut > GAP_MS * 1.5 || !lec.lines[s.lineId]) {
+      const start = s.lineId ? lec.order.indexOf(s.lineId) + 1 : Math.max(0, lec.order.length - 1);
+      const next = lec.order.slice(Math.max(0, start)).find(id => !lec.lines[id]['tr_' + s.target]);
+      s.lineId = next || (lec.curLine && lec.curLine.id);
+      s.trText = '';
+      if (!s.lineId) return;
+    }
+    // 원문 줄의 문장 수만큼 통역이 채워졌고 다음 줄이 이미 있으면, 이어지는 통역은 다음 줄로 넘김
+    const cur0 = lec.lines[s.lineId];
+    const nextIdx = lec.order.indexOf(s.lineId) + 1;
+    if (cur0 && nextIdx > 0 && nextIdx < lec.order.length && endsSentence(s.trText)
+        && countSentences(s.trText) >= Math.max(1, countSentences(cur0.o))) {
+      s.lineId = lec.order[nextIdx];
+      s.trText = '';
+    }
+    s.trText += sc.outputTranscription.text;
+    s.lastOut = now;
+    const line = lec.lines[s.lineId];
+    if (line) line['tr_' + s.target] = true;
+    lecQueue(`tr/${s.target}/${s.lineId}`, { t: s.trText.trim(), ts: now });
+  }
+}
+
+// ----- 청취자 -----
+async function joinAsListener() {
+  const code = $('lecRoom').value.trim();
+  const lang = $('lecMine').value;
+  if (!/^\d{4}$/.test(code)) throw new Error('방 코드 4자리 숫자를 입력해 주세요.');
+  const meta = await fbGet(`rooms/${code}/meta`);
+  if (!meta) throw new Error(`${code}번 방을 찾을 수 없습니다. 방 코드를 확인해 주세요.`);
+  if (!meta.active) throw new Error(`${code}번 방의 강의는 이미 끝났습니다.`);
+
+  // 휴대폰에서 음성이 나오도록 버튼을 누른 순간 음성 기능을 깨워 둠
+  try { speechSynthesis.cancel(); speechSynthesis.speak(new SpeechSynthesisUtterance(' ')); } catch {}
+
+  const id = 'u' + Math.random().toString(36).slice(2, 10);
+  lec = { role: 'listener', room: code, lang, speakerLang: meta.lang, listenerId: id, streams: [], timers: [],
+          pending: {}, flushTimer: null, orig: {}, tr: {}, bubbles: {}, spoken: {}, speakTimers: {} };
+  lec.sameLang = sameLang(lang, meta.lang);
+  showLive(true);
+  running = true;
+
+  const beat = () => fbPut(`rooms/${code}/listeners/${id}`, { lang, ts: Date.now() }).catch(e => diag('입장 신호 실패: ' + e.message));
+  lec.beat = beat;
+  await beat();
+  lec.timers.push(setInterval(beat, 30000));
+
+  fbStream(`rooms/${code}/lines`, (kind, msg) => { applyChange(lec.orig, kind, msg); renderListener(); });
+  if (!lec.sameLang) fbStream(`rooms/${code}/tr/${lang}`, (kind, msg) => { applyChange(lec.tr, kind, msg); renderListener(); });
+  fbStream(`rooms/${code}/meta/active`, (kind, msg) => {
+    if (msg.path === '/' && msg.data === false) { setStatus(`${code}번 방 강의가 끝났습니다`, ''); }
+  });
+
+  setStatus(`${code}번 방 · ${langName(meta.lang)} → ${langName(lang)}`, 'on');
+  diag(`${code}번 방 입장 (${langName(meta.lang)} → ${langName(lang)})`);
+  try { wakeLock = await navigator.wakeLock.request('screen'); } catch {}
+}
+
+function renderListener() {
+  if (!lec || lec.role !== 'listener') return;
+  const ids = [...new Set([...Object.keys(lec.orig), ...Object.keys(lec.tr)])].sort().slice(-60);
+  let changed = false;
+  for (const id of ids) {
+    let b = lec.bubbles[id];
+    if (!b) {
+      b = lec.bubbles[id] = newBubble();
+      b.el.classList.add('them');
+      b.tag.textContent = lec.sameLang ? '강사' : `강사 → ${langName(lec.lang)}`;
+      b.shownO = b.shownT = '';
+      changed = true;
+    }
+    const o = (lec.orig[id] && lec.orig[id].o) || '';
+    const t = lec.sameLang ? '' : ((lec.tr[id] && lec.tr[id].t) || '');
+    if (lec.sameLang) {
+      if (o !== b.shownO) { b.trans.textContent = o; b.shownO = o; changed = true; }
+    } else {
+      if (o !== b.shownO) { b.orig.textContent = o; b.shownO = o; changed = true; }
+      if (t !== b.shownT) { b.trans.textContent = t; b.shownT = t; changed = true; scheduleSpeak(id, t); }
+    }
+  }
+  if (changed) scrollLog();
+}
+
+// 통역문이 1.2초 동안 더 바뀌지 않으면 아직 읽지 않은 부분을 음성으로 읽음
+function scheduleSpeak(id, text) {
+  clearTimeout(lec.speakTimers[id]);
+  lec.speakTimers[id] = setTimeout(() => {
+    if (!lec || !$('ttsOn').checked) return;
+    const done = lec.spoken[id] || 0;
+    const rest = text.slice(done).trim();
+    if (!rest) return;
+    lec.spoken[id] = text.length;
+    try {
+      const u = new SpeechSynthesisUtterance(rest);
+      u.lang = lec.lang;
+      u.rate = 1.05;
+      speechSynthesis.speak(u);
+    } catch (e) { diag('음성 읽기 실패: ' + e.message); }
+  }, 1200);
+}
+$('ttsOn').addEventListener('change', () => { if (!$('ttsOn').checked) try { speechSynthesis.cancel(); } catch {} });
+
+async function stopLecture() {
+  if (!lec) return;
+  const l = lec;
+  for (const es of l.streams) { try { es.close(); } catch {} }
+  for (const t of l.timers) clearInterval(t);
+  for (const t of Object.values(l.speakTimers || {})) clearTimeout(t);
+  try { speechSynthesis.cancel(); } catch {}
+  if (l.role === 'speaker') {
+    clearTimeout(l.flushTimer);
+    await lecFlush();
+    fbBeacon(`rooms/${l.room}/meta/active`, 'PUT', false);
+    diag(`강의방 ${l.room} 종료`);
+  } else {
+    fbBeacon(`rooms/${l.room}/listeners/${l.listenerId}`, 'DELETE');
+  }
+  lec = null;
+  $('roomBox').hidden = true; $('ttsBox').hidden = true; $('meterBox').hidden = false;
+}
+// 화면(탭)을 닫을 때도 방 종료/퇴장 신호를 보냄
+window.addEventListener('pagehide', () => {
+  if (!lec) return;
+  if (lec.role === 'speaker') fbBeacon(`rooms/${lec.room}/meta/active`, 'PUT', false);
+  else fbBeacon(`rooms/${lec.room}/listeners/${lec.listenerId}`, 'DELETE');
+});
+
+
+
+
+// 화면을 다시 켰을 때 화면 꺼짐 방지 다시 요청
+document.addEventListener('visibilitychange', async () => {
+  if (running && document.visibilityState === 'visible' && lec && lec.beat) lec.beat();   // 청취자: 화면을 다시 켜면 바로 신호
+  if (running && document.visibilityState === 'visible') {
+    try { audioCtx && audioCtx.state !== 'running' && await audioCtx.resume(); } catch {}
+    try { wakeLock = await navigator.wakeLock.request('screen'); } catch {}
+  }
+});
+</script>
+</body>
+</html>

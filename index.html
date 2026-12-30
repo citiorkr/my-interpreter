@@ -22,17 +22,16 @@
   body { max-width: 640px; margin: 0 auto; min-height: 100vh; padding: env(safe-area-inset-top) 16px calc(16px + env(safe-area-inset-bottom)); }
   button, input, select { font-family: inherit; }
   header { padding: 22px 4px 14px; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-  .keybtn { flex: none; border: 0; border-radius: 20px; padding: 12px 16px; font-size: 14px; font-weight: 600; background: var(--accent); color: #FFFFFF; cursor: pointer; }
-  .keybtn.done { background: #DDF5E6; color: var(--ok-text); }
-  #passBox { border: 0; margin: auto; width: calc(100% - 32px); max-width: 480px; max-height: calc(100vh - 32px); overflow-y: auto; padding: 20px; color: var(--text); box-shadow: 0 20px 60px rgba(20,60,110,0.25); }
-  #passBox::backdrop { background: rgba(20,45,75,0.4); }
+  .cost { background: #FFF6DB; color: #5C4300; border-radius: 12px; padding: 12px 14px; font-size: 14px; line-height: 1.55; margin: 12px 0; }
+  .plain { font-size: 17px !important; letter-spacing: normal !important; text-align: left !important; }
+  option:disabled { color: #9AA8B5; }
   #keyMsg { color: var(--danger-text); min-height: 21px; margin: 12px 0; }
   .keyrow { display: grid; grid-template-columns: 1fr 2fr; gap: 8px; }
   header h1 { font-size: 34px; font-weight: 700; letter-spacing: -0.5px; margin: 0; }
   header small { display: block; color: var(--muted); font-size: 14px; margin-top: 2px; }
 
   /* 모드 탭: 회색 틀 안에서 선택된 칸만 흰색 */
-  .tabs { display: grid; grid-template-columns: repeat(2, 1fr); gap: 2px; background: var(--fill);
+  .tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; background: var(--fill);
     padding: 2px; border-radius: 10px; margin-bottom: 16px; }
   .tabs button { border: 0; border-radius: 8px; padding: 9px 4px; font-size: 15px; font-weight: 500;
     background: transparent; color: var(--muted2); }
@@ -144,7 +143,6 @@
       <h1>실시간 통역</h1>
       <small>말하면 바로, 내 목소리를 닮은 통역으로</small>
     </div>
-    <button class="keybtn" id="keyBtn" type="button">구글 키 등록</button>
   </header>
 
   <div id="error" class="msg err" hidden></div>
@@ -160,6 +158,7 @@
       <button data-mode="conversation" class="active">대화</button>
       <button data-mode="listen">청취</button>
       <button data-mode="lecture" hidden>강의</button>
+      <button data-mode="keys" id="keyTab">키 등록</button>
     </div>
 
     <div class="card" data-panel="conversation">
@@ -179,6 +178,10 @@
       <label class="check">
         <span>스피커로 들을 때 켜 두세요. 통역 음성이 나오는 동안 마이크를 잠시 멈춰 되울림을 막습니다. 이어폰을 쓰면 꺼도 됩니다.</span>
         <input type="checkbox" id="gate" checked aria-label="되울림 방지">
+      </label>
+      <label class="check">
+        <span>내 말만 통역하기. 상대 말은 통역하지 않으므로 두 음성이 섞이지 않습니다. 발표나 설교처럼 혼자 말할 때 켜세요.</span>
+        <input type="checkbox" id="oneWay" aria-label="내 말만 통역하기">
       </label>
     </div>
 
@@ -217,30 +220,51 @@
       <select id="voiceMe"></select>
       <label for="voiceThem">상대 말을 통역하는 음성</label>
       <select id="voiceThem"></select>
-      <p class="hint">'닮은 목소리'는 말하는 중에 음색이나 남녀 음성이 바뀔 수 있습니다. 이어폰을 쓰고 되울림 방지를 끄면 조금 더 안정됩니다. 바뀌지 않게 하려면 고정 음성을 고르세요.</p>
+      <p class="hint" id="voiceNote"></p>
     </div>
 
-    <dialog class="card" id="passBox" aria-labelledby="keyTitle">
-      <h2 id="keyTitle">내 구글 키 등록</h2>
-      <p>사용량과 비용은 이 키의 주인에게 계산됩니다. 다른 사람의 키를 쓰거나 내 키를 남에게 보내지 마세요.</p>
+    <div class="card" id="passBox" data-panel="keys" hidden>
+      <h2>1. 구글 키 (꼭 필요)</h2>
+      <p>말을 알아듣고 통역하는 일을 합니다. 일레븐랩스를 쓰더라도 구글 키는 있어야 합니다. 사용량과 비용은 키의 주인에게 계산됩니다.</p>
       <label for="userKey">Gemini API 키</label>
-      <input id="userKey" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="구글 AI 스튜디오에서 만든 키"
-             style="font-size:17px; letter-spacing:normal; text-align:left">
+      <input id="userKey" class="plain" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="구글 AI 스튜디오에서 만든 키">
+      <p class="hint"><a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">구글 키 만들기</a></p>
+    </div>
+
+    <div class="card" data-panel="keys" hidden>
+      <h2>2. 일레븐랩스 키 (선택)</h2>
+      <p>통역을 내 복제 음성으로 듣고 싶을 때만 넣으세요. 등록하면 '통역 음성'에서 '일레븐랩스 내 목소리'를 고를 수 있습니다.</p>
+      <div class="cost"><b>비용이 발생합니다.</b> 일레븐랩스 음성을 쓰면 읽는 글자 수만큼 내 일레븐랩스 계정에서 비용이나 크레딧이 나갑니다. <b>금액은 아래에서 고르는 모델의 종류에 따라 달라집니다.</b> 음성 복제는 유료 요금제(월 6달러 스타터부터)가 필요합니다.</div>
+      <label for="elKey">일레븐랩스 API 키</label>
+      <input id="elKey" class="plain" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="일레븐랩스에서 만든 키">
+      <label for="elVoice">내 음성 ID (Voice ID)</label>
+      <input id="elVoice" class="plain" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="복제한 내 음성의 ID">
+      <label for="elModel">모델 (비용이 달라집니다)</label>
+      <select id="elModel"></select>
+      <p class="hint" id="elCost"></p>
       <label class="check">
+        <span>모델에 따라 비용이 발생하는 것을 확인했고, 내 목소리나 허락받은 목소리만 쓰겠습니다. 통역한 글은 일레븐랩스 서버로 전송됩니다.</span>
+        <input type="checkbox" id="elAgree" aria-label="일레븐랩스 비용 확인 및 동의">
+      </label>
+      <p class="hint"><a href="https://elevenlabs.io/app/settings/api-keys" target="_blank" rel="noopener">일레븐랩스 키 만들기</a></p>
+      <button class="small-btn" id="elTest" type="button" style="margin-top:12px">내 음성 들어보기 (글자 수만큼 비용 발생)</button>
+    </div>
+
+    <div class="card" data-panel="keys" hidden>
+      <label class="check" style="margin-top:0; padding-top:0; border-top:0">
         <span>이 기기에 키 기억하기 (여럿이 쓰는 기기에서는 꺼 두세요)</span>
         <input type="checkbox" id="keepKey" aria-label="이 기기에 키 기억하기">
       </label>
-      <p class="hint"><a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">구글 AI 스튜디오에서 키 만들기</a></p>
       <label class="check">
-        <span>말소리가 구글 서버로 전송되고, 통역 음성은 AI가 말하는 사람의 목소리를 본떠 만든다는 것을 확인했습니다. 무료 이용분은 구글의 제품 개선에 쓰일 수 있습니다. 함께 대화하는 분에게도 알리고 동의를 받겠습니다.</span>
+        <span>말소리가 구글 서버로 전송되고, 통역 음성은 AI가 만든다는 것을 확인했습니다. '닮은 목소리'는 말하는 사람의 목소리를 본뜹니다. 무료 이용분은 구글의 제품 개선에 쓰일 수 있습니다. 함께 대화하는 분에게도 알리고 동의를 받겠습니다.</span>
         <input type="checkbox" id="agree" aria-label="안내 확인 및 동의">
       </label>
       <p id="keyMsg" role="alert"></p>
       <div class="keyrow">
-        <button class="big small-btn" id="clearKey" type="button">키 지우기</button>
+        <button class="big small-btn" id="clearKey" type="button">모두 지우기</button>
         <button class="big start" id="keyDone" type="button">등록하기</button>
       </div>
-    </dialog>
+    </div>
 
     <button class="big start" id="startBtn">통역 시작</button>
 
@@ -327,22 +351,43 @@ $('swap').onclick = () => {
   store.set('convMine', $('convMine').value); store.set('convOther', $('convOther').value);
 };
 
-// ===== 통역 음성: 빈 값이면 말하는 사람을 닮은 목소리, 아니면 고정 음성 =====
-const VOICES = [['', '닮은 목소리 (바뀔 수 있음)'], ['Charon', '남자 음성 고정 1'], ['Orus', '남자 음성 고정 2'], ['Kore', '여자 음성 고정 1'], ['Aoede', '여자 음성 고정 2']];
-for (const id of ['voiceMe', 'voiceThem']) {
-  const sel = $(id);
-  sel.innerHTML = VOICES.map(([v, n]) => `<option value="${v}">${n}</option>`).join('');
-  sel.value = store.get(id, '');
-  sel.addEventListener('change', () => store.set(id, sel.value));
+// ===== 통역 음성 =====
+const VOICES = [['Charon', '남자 음성 고정 1'], ['Orus', '남자 음성 고정 2'], ['Kore', '여자 음성 고정 1'], ['Aoede', '여자 음성 고정 2'], ['mirror', '닮은 목소리 (바뀔 수 있음)']];
+// 일레븐랩스 모델: [이름, 설명, 1분 음성의 대략 요금(달러), 지원하지 않는 언어]
+const EL_MODELS = {
+  eleven_flash_v2_5: ['Flash v2.5 (빠름, 저렴)', '글자당 0.5크레딧', 0.04, ['th', 'mn', 'uz']],
+  eleven_v4_turbo: ['v4 Turbo (빠름, 90개 이상 언어)', '글자당 0.5크레딧', 0.04, []],
+  eleven_multilingual_v2: ['Multilingual v2 (고품질, 느림)', '글자당 1크레딧', 0.08, ['th', 'mn', 'uz', 'vi']]
+};
+$('elModel').innerHTML = Object.entries(EL_MODELS).map(([id, m]) => `<option value="${id}">${m[0]}</option>`).join('');
+const elevenReady = () => !!($('elKey').value.trim() && $('elVoice').value.trim() && $('elAgree').checked);
+function showVoices() {
+  const on = elevenReady();
+  for (const id of ['voiceMe', 'voiceThem']) {
+    const sel = $(id), want = sel.value || store.get(id, 'Charon');
+    // 내 복제 음성은 내 말을 통역할 때만 고를 수 있음
+    const list = id === 'voiceMe' ? [...VOICES, ['eleven', on ? '일레븐랩스 내 목소리 (비용 발생)' : '일레븐랩스 내 목소리 (키 등록 필요)']] : VOICES;
+    sel.innerHTML = list.map(([v, n]) => `<option value="${v}" ${v === 'eleven' && !on ? 'disabled' : ''}>${n}</option>`).join('');
+    sel.value = want === 'eleven' && !on ? 'Charon' : want;
+    if (!sel.value) sel.value = 'Charon';
+  }
+  const m = EL_MODELS[$('elModel').value];
+  $('elCost').textContent = `이 모델: ${m[1]}, 1분 음성에 약 ${m[2]}달러 (2026년 12월 기준이며 바뀔 수 있습니다)`;
+  $('voiceNote').textContent = $('voiceMe').value === 'eleven'
+    ? `일레븐랩스 비용이 발생합니다. 지금 모델은 ${m[0]}, 1분 음성에 약 ${m[2]}달러입니다. 비용은 모델에 따라 달라집니다.`
+    : "고정 음성은 끝까지 같은 음성으로 나옵니다. '닮은 목소리'는 말하는 중에 음색이나 남녀 음성이 바뀔 수 있습니다.";
 }
+for (const id of ['voiceMe', 'voiceThem']) $(id).addEventListener('change', () => { store.set(id, $(id).value); showVoices(); });
 const voiceFor = s => $(s.side === 'me' ? 'voiceMe' : 'voiceThem').value;
+// 구글에 요청할 음성: 일레븐랩스를 쓸 때는 문제가 생기면 바로 대신할 고정 음성을 준비해 둠
+const googleVoice = s => ({ mirror: '', eleven: 'Charon' })[voiceFor(s)] ?? voiceFor(s);
 
 let mode = 'conversation';
 let role = 'speaker';      // 강의 모드: speaker(화자) / listener(청취자)
 function updateStartLabel() {
   $('startBtn').textContent = mode !== 'lecture' ? '통역 시작'
     : role === 'speaker' ? '방 만들고 강의 시작' : '강의 듣기';
-  $('passBox').hidden = mode === 'lecture' && role === 'listener';
+  $('startBtn').hidden = $('voiceBox').hidden = mode === 'keys';
 }
 function selectMode(m) {
   mode = m;
@@ -397,37 +442,106 @@ function setStatus(text, kind) {
 }
 
 // ===== 사용자 본인의 Gemini API 키 (제작자 서버로 보내지 않고 구글에만 직접 연결) =====
-const KEY_NAME = 'liUserGeminiKey';
-$('userKey').value = store.get(KEY_NAME, '');
-$('keepKey').checked = !!$('userKey').value;
+const SAVED = { userKey: 'liUserGeminiKey', elKey: 'liElevenKey', elVoice: 'liElevenVoice' };
+for (const id in SAVED) $(id).value = store.get(SAVED[id], '');
+$('keepKey').checked = !!($('userKey').value || $('elKey').value);
 $('agree').checked = store.get('liAgree', '') === '1';
-function dropKey() { try { localStorage.removeItem(KEY_NAME); } catch {} }
+$('elAgree').checked = store.get('liElevenAgree', '') === '1';
+$('elModel').value = store.get('liElevenModel', 'eleven_flash_v2_5');
+function dropKey() { for (const id in SAVED) try { localStorage.removeItem(SAVED[id]); } catch {} }
 function saveKey() {
-  const k = $('userKey').value.trim();
-  if ($('keepKey').checked && k) store.set(KEY_NAME, k); else dropKey();
+  dropKey();
+  if ($('keepKey').checked) for (const id in SAVED) if ($(id).value.trim()) store.set(SAVED[id], $(id).value.trim());
 }
 $('agree').addEventListener('change', () => store.set('liAgree', $('agree').checked ? '1' : ''));
-$('clearKey').onclick = () => { $('userKey').value = ''; $('keepKey').checked = false; dropKey(); showKeyState(); $('keyMsg').textContent = '키를 지웠습니다.'; };
+$('elAgree').addEventListener('change', () => { store.set('liElevenAgree', $('elAgree').checked ? '1' : ''); showVoices(); });
+$('elModel').addEventListener('change', () => { store.set('liElevenModel', $('elModel').value); showVoices(); });
+$('clearKey').onclick = () => {
+  for (const id in SAVED) $(id).value = '';
+  $('keepKey').checked = false; dropKey(); showKeyState(); $('keyMsg').textContent = '이 기기에 저장된 키를 모두 지웠습니다.';
+};
 function checkBeforeStart() {
   if (!$('userKey').value.trim()) return '내 구글 키를 먼저 넣어 주세요.';
   if (!$('agree').checked) return '안내 내용을 읽고 확인란을 눌러 주세요.';
   return '';
 }
-// 위쪽 버튼에 등록 상태를 보여 주고, 누르면 등록 창을 엶
 function showKeyState() {
-  const ok = !checkBeforeStart();
-  $('keyBtn').textContent = ok ? '구글 키 등록됨' : '구글 키 등록';
-  $('keyBtn').classList.toggle('done', ok);
+  $('keyTab').textContent = checkBeforeStart() ? '키 등록' : '키 등록 ✓';
+  showVoices();
 }
-function openKey(msg) { $('keyMsg').textContent = msg || ''; if (!$('passBox').open) $('passBox').showModal(); }
-$('keyBtn').onclick = () => openKey();
+function openKey(msg) { selectMode('keys'); $('keyMsg').textContent = msg || ''; $('keyMsg').scrollIntoView({ block: 'center' }); }
 $('keyDone').onclick = () => {
-  const m = checkBeforeStart();
+  let m = checkBeforeStart();
+  const k = $('elKey').value.trim(), v = $('elVoice').value.trim();
+  if (!m && (k || v) && !elevenReady()) m = !k ? '일레븐랩스 키도 넣어 주세요.' : !v ? '일레븐랩스 음성 ID도 넣어 주세요.' : '일레븐랩스 비용 안내를 읽고 확인란을 눌러 주세요.';
   $('keyMsg').textContent = m;
-  if (!m) { saveKey(); $('passBox').close(); }
+  if (m) return;
+  saveKey(); showKeyState(); selectMode('conversation'); window.scrollTo(0, 0);
+  showToast(elevenReady() ? "등록했습니다. '통역 음성'에서 일레븐랩스를 고를 수 있습니다" : '구글 키를 등록했습니다', 3500);
 };
-$('passBox').addEventListener('close', showKeyState);
-showKeyState();
+setTimeout(showKeyState);
+
+// ===== 일레븐랩스: 통역된 글을 내 복제 음성으로 읽기 =====
+let elevenOff = false, elQueue = [], elBusy = false, elAbort = null;
+const useEleven = s => !elevenOff && voiceFor(s) === 'eleven';
+async function elevenFetch(text, tail, signal) {
+  const res = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent($('elVoice').value.trim())}${tail}`, {
+    method: 'POST', signal, headers: { 'xi-api-key': $('elKey').value.trim(), 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text, model_id: $('elModel').value })
+  });
+  if (res.ok) return res;
+  const why = await res.text().catch(() => '');
+  diag(`일레븐랩스 오류 ${res.status} ${why.slice(0, 200)}`);
+  throw new Error(/quota|credit|payment|billing/i.test(why) || res.status === 402 ? '크레딧이나 요금제를 확인해 주세요'
+    : /voice/i.test(why) || res.status === 404 ? '음성 ID를 확인해 주세요'
+    : res.status === 401 || res.status === 403 ? '일레븐랩스 키와 키 권한을 확인해 주세요'
+    : res.status === 429 ? '요청이 많습니다. 잠시 뒤 다시 해 주세요' : `오류 ${res.status}`);
+}
+// 문장이 끝나거나 0.7초 동안 새 글이 없으면 읽기 시작
+function elevenFeed(s, t) {
+  s.elBuf = (s.elBuf || '') + t;
+  let m;
+  while ((m = s.elBuf.match(/^[\s\S]*?(?:[。！？]|[.!?…]+["')\]]*\s)/))) { elevenSay(m[0]); s.elBuf = s.elBuf.slice(m[0].length); }
+  clearTimeout(s.elTimer);
+  s.elTimer = setTimeout(() => { elevenSay(s.elBuf); s.elBuf = ''; }, 700);
+}
+function elevenSay(text) {
+  if (running && !elevenOff && /[\p{L}\p{N}]/u.test(text)) { elQueue.push(text.trim()); elevenRun(); }
+}
+async function elevenRun() {
+  if (elBusy) return;
+  elBusy = true;
+  const ab = elAbort = new AbortController();
+  try {
+    while (elQueue.length && running && !ab.signal.aborted) {
+      const res = await elevenFetch(elQueue.shift(), '/stream?output_format=pcm_24000', ab.signal);
+      const rd = res.body.getReader();
+      let left = new Uint8Array(0);
+      for (;;) {
+        const { done, value } = await rd.read();
+        if (done || ab.signal.aborted) break;
+        const all = new Uint8Array(left.length + value.length); all.set(left); all.set(value, left.length);
+        const even = all.length & ~1;
+        if (even) playBytes(all.slice(0, even), true);
+        left = all.slice(even);
+      }
+    }
+  } catch (e) {
+    if (running && !ab.signal.aborted) {
+      elevenOff = true; elQueue = [];
+      showToast('일레븐랩스를 쓸 수 없어 고정 음성으로 바꿨습니다. ' + e.message, 8000);
+    }
+  }
+  if (elAbort === ab) elBusy = false;
+}
+function elevenStop() { if (elAbort) elAbort.abort(); elQueue = []; elBusy = false; for (const s of sessions) { clearTimeout(s.elTimer); s.elBuf = ''; } }
+$('elTest').onclick = async () => {
+  if (!elevenReady()) { $('keyMsg').textContent = ''; showToast('일레븐랩스 키와 음성 ID를 넣고 비용 확인란을 눌러 주세요', 3500); return; }
+  $('elTest').disabled = true;
+  try { await new Audio(URL.createObjectURL(await (await elevenFetch('Hello, this is my interpreted voice.', '')).blob())).play(); }
+  catch (e) { showToast('들어보기 실패: ' + e.message, 5000); }
+  $('elTest').disabled = false;
+};
 async function getToken() { return $('userKey').value.trim(); }
 
 // ===== 마이크: 48kHz 등 → 16kHz 16비트 PCM, 100ms 단위 =====
@@ -464,7 +578,7 @@ registerProcessor('pcm16-downsampler', Pcm16Downsampler);
 async function startMic() {
   stream = await navigator.mediaDevices.getUserMedia({
     // 닮은 목소리를 쓸 때는 음색이 깎이지 않도록 소음 제거와 자동 음량 조절을 끔
-    audio: { echoCancellation: gateOn, noiseSuppression: !sessions.some(s => !voiceFor(s)), autoGainControl: !sessions.some(s => !voiceFor(s)), channelCount: 1 }
+    audio: { echoCancellation: true, noiseSuppression: !sessions.some(s => voiceFor(s) === 'mirror'), autoGainControl: !sessions.some(s => voiceFor(s) === 'mirror'), channelCount: 1 }
   });
   const url = URL.createObjectURL(new Blob([WORKLET_CODE], { type: 'application/javascript' }));
   await audioCtx.audioWorklet.addModule(url);
@@ -537,12 +651,12 @@ function partLevel(p) {
 }
 function isLoud(p) { return partLevel(p) > LOUD; }
 
-function playPcm(b64, loud) {
+function playPcm(b64, loud) { playBytes(b64ToBytes(b64), loud); }
+function playBytes(bytes, loud) {
   if (!audioCtx) return;
   if (audioCtx.state !== 'running') { audioCtx.resume().catch(() => {}); }
   // 무음 조각: 재생 대기열이 이미 0.3초 넘게 밀려 있으면 버려서 통역이 점점 늦어지지 않게 함
   if (!loud && nextPlayTime - audioCtx.currentTime > 0.3) return;
-  const bytes = b64ToBytes(b64);
   const pcm = new Int16Array(bytes.buffer, 0, bytes.byteLength >> 1);
   if (!pcm.length) return;
   const buf = audioCtx.createBuffer(1, pcm.length, 24000);
@@ -593,7 +707,7 @@ function mayOutput(s) {
     return false;
   }
   const nowMs = performance.now();
-  if (activeSession && activeSession !== s && nowMs < activeUntil) return false;
+  if (activeSession && activeSession !== s && (nowMs < activeUntil || isPlaying())) return false;   // 한 번에 한 음성만
   activeSession = s;
   activeUntil = nowMs + 1500;
   return true;
@@ -657,7 +771,8 @@ function handleMessage(s, m) {
     scrollLog();
   }
 
-  for (const p of parts) playPcm(p.inlineData.data, isLoud(p));
+  if (useEleven(s)) { if (hasText) elevenFeed(s, sc.outputTranscription.text); }
+  else for (const p of parts) playPcm(p.inlineData.data, isLoud(p));
 }
 
 // ===== Gemini Live Translate 연결 =====
@@ -672,7 +787,7 @@ async function connectSession(s) {
       inputAudioTranscription: {},
       outputAudioTranscription: {},
       translationConfig: { targetLanguageCode: s.target, echoTargetLanguage: false },
-      ...(voiceFor(s) ? { speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voiceFor(s) } } } } : {})
+      ...(googleVoice(s) ? { speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: googleVoice(s) } } } } : {})
     },
     callbacks: {
       onopen: () => diag(`${s.label}: 연결됨`),
@@ -816,6 +931,11 @@ $('startBtn').onclick = async () => {
   showError('');
   const notReady = checkBeforeStart();
   if (notReady) { openKey(notReady); return; }
+  elevenOff = false;
+  if (mode === 'conversation' && $('voiceMe').value === 'eleven') {
+    const m = EL_MODELS[$('elModel').value], t = $('convOther').value;
+    if (m[3].includes(t)) { showError(`${m[0]} 모델은 ${langName(t)}를 지원하지 않습니다. 키 등록에서 v4 Turbo 모델을 골라 주세요.`); window.scrollTo(0, 0); return; }
+  }
   saveKey();
   if (mode === 'lecture') {
     $('startBtn').disabled = true;
@@ -857,6 +977,7 @@ $('startBtn').onclick = async () => {
         { label: `→${langName(other)}`, target: other, side: 'me', tag: `내 말 → ${langName(other)}` },
         { label: `→${langName(mine)}`, target: mine, side: 'them', tag: `상대 말 → ${langName(mine)}` }
       ];
+      if ($('oneWay').checked) sessions.pop();
     } else {
       const mine = $('listenMine').value;
       gateOn = false;
@@ -895,7 +1016,7 @@ function makeAudio() {
 }
 
 function showLive(isListener) {
-  $('setup').hidden = true; $('live').hidden = false; $('keyBtn').hidden = true;
+  $('setup').hidden = true; $('live').hidden = false;
   $('stopLabel').textContent = isListener ? '나가기' : '끝내기';
   $('stopBtn').setAttribute('aria-label', isListener ? '나가기' : '끝내기');
   $('log').classList.toggle('listener', !!isListener);
@@ -905,6 +1026,7 @@ function showLive(isListener) {
 }
 
 async function stopAll() {
+  elevenStop();
   clearInterval(watchTimer); watchTimer = null;
   hideCountdown(); $('toast').hidden = true;
   await stopLecture();
@@ -919,7 +1041,7 @@ async function stopAll() {
   try { wakeLock && await wakeLock.release(); } catch {}
   wakeLock = null;
   $('level').style.width = '0';
-  $('live').hidden = true; $('setup').hidden = false; $('keyBtn').hidden = false;
+  $('live').hidden = true; $('setup').hidden = false;
   diag('통역 종료');
 }
 $('stopBtn').onclick = stopAll;
